@@ -171,9 +171,6 @@ void renderDrawData(ImDrawData* dd, int left, int top)
 		const ImDrawList* cl = dd->CmdLists[n];
 		const ImDrawVert* vtx = cl->VtxBuffer.Data;
 		const ImDrawIdx*  idx = cl->IdxBuffer.Data;
-		glVertexPointer(2, GL_FLOAT, sizeof(ImDrawVert), (const GLvoid*)((const char*)vtx + offsetof(ImDrawVert, pos)));
-		glTexCoordPointer(2, GL_FLOAT, sizeof(ImDrawVert), (const GLvoid*)((const char*)vtx + offsetof(ImDrawVert, uv)));
-		glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(ImDrawVert), (const GLvoid*)((const char*)vtx + offsetof(ImDrawVert, col)));
 
 		for (int c = 0; c < cl->CmdBuffer.Size; ++c) {
 			const ImDrawCmd* cmd = &cl->CmdBuffer[c];
@@ -193,6 +190,13 @@ void renderDrawData(ImDrawData* dd, int left, int top)
 			if (sw <= 1 || sh <= 1)
 				continue;
 			glScissor(sx, sy, sw, sh);
+
+			// VtxOffset : ImGui decoupe les grosses listes (courbes ImPlot) en
+			// blocs de < 65536 sommets adresses par des index 16 bits.
+			const ImDrawVert* v = vtx + cmd->VtxOffset;
+			glVertexPointer(2, GL_FLOAT, sizeof(ImDrawVert), (const GLvoid*)((const char*)v + offsetof(ImDrawVert, pos)));
+			glTexCoordPointer(2, GL_FLOAT, sizeof(ImDrawVert), (const GLvoid*)((const char*)v + offsetof(ImDrawVert, uv)));
+			glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(ImDrawVert), (const GLvoid*)((const char*)v + offsetof(ImDrawVert, col)));
 
 			XPLMBindTexture2d((int)(intptr_t)cmd->GetTexID(), 0);
 			glDrawElements(GL_TRIANGLES, (GLsizei)cmd->ElemCount,
@@ -252,6 +256,8 @@ ImGuiXPWindow::ImGuiXPWindow(const char* title, int width, int height)
 	ImGuiIO& io = ImGui::GetIO();
 	io.IniFilename = nullptr;        // pas de imgui.ini dans le dossier d'X-Plane
 	io.LogFilename = nullptr;
+	io.BackendRendererName = "xpgui_opengl_fixed";
+	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;   // > 65536 sommets par liste
 	io.FontGlobalScale = 1.0f / gUiScale;
 	io.ConfigWindowsMoveFromTitleBarOnly = true;
 	ImGui::StyleColorsDark();

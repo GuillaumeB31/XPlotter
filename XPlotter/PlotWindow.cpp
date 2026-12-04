@@ -447,7 +447,7 @@ void PlotWindow::drawPlots()
 		int k1 = mRec.lowerBound((float)lim.X.Max) + 1;
 		if (k0 < 0) k0 = 0;
 		if (k1 > mRec.size()) k1 = mRec.size();
-		const int maxPts = (int)ImPlot::GetPlotSize().x * 2;
+		const int maxPts = (int)ImPlot::GetPlotSize().x;   // ~1 point / pixel (min/max par paquet de 2 px)
 
 		if (logic) {
 			const int n = (int)digital.size();
