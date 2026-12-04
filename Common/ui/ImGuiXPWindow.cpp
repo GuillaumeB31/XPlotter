@@ -292,10 +292,21 @@ ImGuiXPWindow::ImGuiXPWindow(const char* title, int width, int height)
 	XPLMSetWindowPositioningMode(mWindow, xplm_WindowPositionFree, -1);
 	XPLMSetWindowResizingLimits(mWindow, 200, 120, 4000, 3000);
 	XPLMSetWindowTitle(mWindow, title);
+
+	// Boucle de vol (non planifiee) qui applique les changements de mode
+	// detache / rattache EN DEHORS du callback de dessin.
+	XPLMCreateFlightLoop_t fl;
+	fl.structSize = sizeof(fl);
+	fl.phase = xplm_FlightLoop_Phase_BeforeFlightModel;
+	fl.callbackFunc = cbDeferred;
+	fl.refcon = this;
+	mDeferredLoop = XPLMCreateFlightLoop(&fl);
 }
 
 ImGuiXPWindow::~ImGuiXPWindow()
 {
+	if (mDeferredLoop)
+		XPLMDestroyFlightLoop(mDeferredLoop);
 	if (mWindow) {
 		if (XPLMHasKeyboardFocus(mWindow))
 			XPLMTakeKeyboardFocus(nullptr);
@@ -332,16 +343,66 @@ void ImGuiXPWindow::bringToFront()
 		XPLMBringWindowToFront(mWindow);
 }
 
+// IMPORTANT : changer le mode de positionnement depuis le callback de dessin
+// (cas d'un bouton ImGui "Detacher" / "Rattacher") detruit la fenetre OS et
+// son contexte graphique pendant qu'on dessine dedans => crash d'X-Plane.
+// On memorise donc la demande et on l'applique a la boucle de vol suivante.
 void ImGuiXPWindow::popOut()
 {
-	if (mWindow)
-		XPLMSetWindowPositioningMode(mWindow, xplm_WindowPopOut, -1);
+	mPendingMode = 1;
+	if (mDeferredLoop)
+		XPLMScheduleFlightLoop(mDeferredLoop, -1.0f, 1);
 }
 
 void ImGuiXPWindow::popIn()
 {
-	if (mWindow)
-		XPLMSetWindowPositioningMode(mWindow, xplm_WindowPositionFree, -1);
+	mPendingMode = 2;
+	if (mDeferredLoop)
+		XPLMScheduleFlightLoop(mDeferredLoop, -1.0f, 1);
+}
+
+float ImGuiXPWindow::cbDeferred(float, float, int, void* refcon)
+{
+	static_cast<ImGuiXPWindow*>(refcon)->applyPendingMode();
+	return 0.0f;   // ne plus rappeler
+}
+
+void ImGuiXPWindow::applyPendingMode()
+{
+	const int mode = mPendingMode;
+	mPendingMode = 0;
+	if (!mWindow || mode == 0)
+		return;
+
+	// Le clic qui a declenche la demande ne sera jamais relache dans cette
+	// fenetre : on relache les boutons cote ImGui.
+	makeCurrent();
+	ImGuiIO& io = ImGui::GetIO();
+	for (int b = 0; b < 2; ++b) {
+		if (mMouseDown[b])
+			io.AddMouseButtonEvent(b, false);
+		mMouseDown[b] = false;
+	}
+	mCursorValid = false;
+	if (XPLMHasKeyboardFocus(mWindow))
+		XPLMTakeKeyboardFocus(nullptr);
+
+	if (mode == 1) {
+		XPLMSetWindowPositioningMode(mWindow, xplm_WindowPopOut, -1);
+		return;
+	}
+
+	// Rattachement : on garde la taille et on replace la fenetre dans l'ecran
+	// principal d'X-Plane (ses coordonnees de fenetre OS n'y ont pas de sens).
+	int l, t, r, b;
+	XPLMGetWindowGeometry(mWindow, &l, &t, &r, &b);
+	int w = r - l, h = t - b;
+	XPLMSetWindowPositioningMode(mWindow, xplm_WindowPositionFree, -1);
+	int sl, st, sr, sb;
+	XPLMGetScreenBoundsGlobal(&sl, &st, &sr, &sb);
+	if (w < 200 || w > sr - sl - 100) w = (sr - sl) / 2;
+	if (h < 120 || h > st - sb - 100) h = (st - sb) / 2;
+	XPLMSetWindowGeometry(mWindow, sl + 80, st - 80, sl + 80 + w, st - 80 - h);
 }
 
 bool ImGuiXPWindow::isPoppedOut() const

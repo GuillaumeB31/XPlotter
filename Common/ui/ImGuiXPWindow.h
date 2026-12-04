@@ -26,6 +26,7 @@
 // ============================================================================
 
 #include "XPLMDisplay.h"
+#include "XPLMProcessing.h"
 #include "imgui.h"
 
 namespace xpgui {
@@ -74,6 +75,8 @@ private:
 	static void cbKey(XPLMWindowID id, char key, XPLMKeyFlags flags, char vkey, void* refcon, int losingFocus);
 	static XPLMCursorStatus cbCursor(XPLMWindowID id, int x, int y, void* refcon);
 
+	static float cbDeferred(float, float, int, void* refcon);
+	void applyPendingMode();
 	void draw();
 	int  mouse(int x, int y, XPLMMouseStatus status, int button);
 	void key(char key, XPLMKeyFlags flags, char vkey, int losingFocus);
@@ -87,6 +90,8 @@ private:
 	bool          mMouseDown[2] = { false, false };
 	int           mCursorX = 0, mCursorY = 0;  // derniere position connue (boxels globaux)
 	bool          mCursorValid = false;
+	XPLMFlightLoopID mDeferredLoop = nullptr;
+	int           mPendingMode = 0;   // 0 rien, 1 detacher, 2 rattacher
 };
 
 } // namespace xpgui
