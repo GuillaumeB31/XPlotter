@@ -1,13 +1,11 @@
 // ============================================================================
 //  XPlotter : traceur temporel de datarefs pour X-Plane 12.
 //
-//  Plugin independant des plugins X-FMGEC : il trace n'importe quel dataref
-//  (X-Plane, X-FMGEC, autres plugins). Les plugins X-FMGEC publient leurs
-//  parametres sous xfmgec/param/<avion>/<NOM> et peuvent lui envoyer un
-//  dataref a tracer (voir Common/params/PlotterBridge.h).
+//  Plugin autonome : il trace n'importe quel dataref (X-Plane ou plugin).
+//  Un autre plugin peut lui envoyer un dataref a tracer (voir XPlotterAPI.h).
 //
 //  Menu : Plugins > XPlotter
-//  Commande : xfmgec/xplotter/toggle (affectable a une touche)
+//  Commande : xplotter/toggle (affectable a une touche)
 // ============================================================================
 
 #include "XPLMDataAccess.h"
@@ -16,7 +14,7 @@
 #include "XPLMProcessing.h"
 #include "XPLMUtilities.h"
 
-#include "params/PlotterBridge.h"
+#include "XPlotterAPI.h"
 #include "ui/ImGuiXPWindow.h"
 
 #include "DatarefCatalog.h"
@@ -59,7 +57,7 @@ int toggleCommand(XPLMCommandRef, XPLMCommandPhase phase, void*)
 	return 0;
 }
 
-// Apres le modele de vol : les plugins de calcul (X-FMGEC) ont deja tourne
+// Apres le modele de vol : les plugins de calcul ont deja tourne
 // pour cette frame.
 float flightLoop(float elapsed, float, int, void*)
 {
@@ -81,7 +79,7 @@ PLUGIN_API int XPluginStart(char* outName, char* outSig, char* outDesc)
 {
 	std::strcpy(outName, "XPlotter");
 	std::strcpy(outSig, XPLOTTER_PLUGIN_SIG);
-	std::strcpy(outDesc, "Traceur temporel de datarefs (X-FMGEC)");
+	std::strcpy(outDesc, "Traceur temporel de datarefs");
 
 	XPLMEnableFeature("XPLM_USE_NATIVE_PATHS", 1);
 	XPLMEnableFeature("XPLM_WANTS_DATAREF_NOTIFICATIONS", 1);
@@ -91,7 +89,7 @@ PLUGIN_API int XPluginStart(char* outName, char* outSig, char* outDesc)
 	gWindow = new xplotter::PlotWindow(*gRecorder, *gCatalog);
 	gWindow->loadPrefs();
 
-	gToggleCmd = XPLMCreateCommand("xfmgec/xplotter/toggle", "XPlotter : afficher / masquer le traceur");
+	gToggleCmd = XPLMCreateCommand("xplotter/toggle", "XPlotter : afficher / masquer le traceur");
 	XPLMRegisterCommandHandler(gToggleCmd, toggleCommand, 1, nullptr);
 
 	gMenuItem = XPLMAppendMenuItem(XPLMFindPluginsMenu(), "XPlotter", nullptr, 0);

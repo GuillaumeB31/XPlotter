@@ -123,7 +123,7 @@ int Recorder::addChannel(const std::string& rawSpec, std::string* error)
 	c.spec = spec;
 	parseSpec(spec, c.name, c.index);
 	const bool found = c.resolve();
-	// Entier => trace logique par defaut (booleens X-FMGEC publies en int).
+	// Entier => trace logique par defaut (booleens publies en int).
 	// Bascule automatique en analogique si une valeur hors {0,1} apparait.
 	c.digital = found && (c.types & (xplmType_Int | xplmType_IntArray)) && !(c.types & (xplmType_Float | xplmType_Double));
 	const float* col = kPalette[mColorIndex++ % kPaletteSize];

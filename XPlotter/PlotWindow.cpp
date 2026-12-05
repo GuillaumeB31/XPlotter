@@ -1,6 +1,5 @@
 #include "PlotWindow.h"
 
-#include "params/PlotterBridge.h"
 
 #include "XPLMUtilities.h"
 
@@ -234,8 +233,7 @@ void PlotWindow::drawChannelPanel()
 	// Canaux
 	ImGui::SeparatorText("Canaux");
 	if (mRec.channelCount() == 0)
-		ImGui::TextDisabled("Aucun canal.\nAjoutez un dataref, ou depuis l'explorateur\n"
-		                    "X-FMGEC : clic droit > Tracer dans XPlotter.");
+		ImGui::TextDisabled("Aucun canal.\nSaisissez un dataref ou parcourez la liste.");
 
 	int removeIdx = -1;
 	const float tableH = mShowCatalog ? ImGui::GetContentRegionAvail().y * 0.45f : 0.0f;
@@ -318,8 +316,6 @@ void PlotWindow::drawCatalog()
 
 	ImGui::SetNextItemWidth(-1.0f);
 	mCatalogFilter.Draw("##catfilter");
-	ImGui::Checkbox("xfmgec/ seulement", &mOnlyXfmgec);
-	ImGui::SameLine();
 	ImGui::SetNextItemWidth(70.0f);
 	ImGui::InputInt("indice", &mArrayIndex);
 	if (mArrayIndex < 0)
@@ -331,8 +327,6 @@ void PlotWindow::drawCatalog()
 	const auto& entries = mCatalog.entries();
 	for (int i = 0; i < (int)entries.size(); ++i) {
 		const CatalogEntry& e = entries[i];
-		if (mOnlyXfmgec && e.name.compare(0, 7, "xfmgec/") != 0)
-			continue;
 		if (!mCatalogFilter.PassFilter(e.name.c_str()))
 			continue;
 		rows.push_back(i);

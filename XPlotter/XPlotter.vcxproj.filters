@@ -24,8 +24,8 @@
     <ClInclude Include="..\Common\ui\ImGuiXPWindow.h">
       <Filter>Common</Filter>
     </ClInclude>
-    <ClInclude Include="..\Common\params\PlotterBridge.h">
-      <Filter>Common</Filter>
+    <ClInclude Include="XPlotterAPI.h">
+      <Filter>XPlotter</Filter>
     </ClInclude>
     <ClInclude Include="..\third_party\imgui\imgui.h">
       <Filter>third_party</Filter>

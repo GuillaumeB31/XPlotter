@@ -15,7 +15,7 @@
     <ClInclude Include="DatarefCatalog.h" />
     <ClInclude Include="PlotWindow.h" />
     <ClInclude Include="..\Common\ui\ImGuiXPWindow.h" />
-    <ClInclude Include="..\Common\params\PlotterBridge.h" />
+    <ClInclude Include="XPlotterAPI.h" />
     <ClInclude Include="..\third_party\imgui\imgui.h" />
     <ClInclude Include="..\third_party\imgui\imconfig.h" />
     <ClInclude Include="..\third_party\implot\implot.h" />

@@ -41,7 +41,6 @@ private:
 	float mWindowSec = 60.0f;
 	bool  mExcelFr = false;
 	bool  mShowCatalog = false;
-	bool  mOnlyXfmgec = true;
 	int   mArrayIndex = 0;
 	char  mAddBuf[256] = { 0 };
 	ImGuiTextFilter mCatalogFilter;
