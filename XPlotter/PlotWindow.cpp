@@ -1,12 +1,15 @@
 #include "PlotWindow.h"
+#include "Lang.h"
 
 
 #include "XPLMUtilities.h"
 
 #include "implot.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -82,6 +85,26 @@ std::string outputDir()
 	return std::string(sys) + "Output" + XPLMGetDirectorySeparator() + "XPlotter";
 }
 
+std::string listsDir()
+{
+	return outputDir() + XPLMGetDirectorySeparator() + "lists";
+}
+
+// Nom de fichier sur : lettres, chiffres, '-', '_', espace ; le reste -> '_'
+std::string sanitizeName(const std::string& in)
+{
+	std::string out;
+	for (char ch : in) {
+		const unsigned char u = (unsigned char)ch;
+		out += (std::isalnum(u) || ch == '-' || ch == '_' || ch == ' ' || ch == '.') ? ch : '_';
+	}
+	while (!out.empty() && (out.back() == ' ' || out.back() == '.'))
+		out.pop_back();
+	while (!out.empty() && out.front() == ' ')
+		out.erase(out.begin());
+	return out;
+}
+
 std::string prefsFile()
 {
 	char buf[1024] = { 0 };
@@ -116,9 +139,9 @@ void PlotWindow::addChannel(const std::string& spec)
 	else if (!err.empty())
 		setStatus(err, true);
 	else if (mRec.channelCount() > before)
-		setStatus("Ajoute : " + spec);
+		setStatus(std::string(tr("Added: ", "Ajoute : ")) + spec);
 	else
-		setStatus("Deja trace : " + spec);
+		setStatus(std::string(tr("Already plotted: ", "Deja trace : ")) + spec);
 	savePrefs();
 }
 
@@ -151,32 +174,37 @@ void PlotWindow::drawToolbar()
 {
 	if (mRec.recording) {
 		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.10f, 0.10f, 1.0f));
-		if (ImGui::Button("REC"))
+		if (ImGui::Button("REC###rec"))
 			mRec.recording = false;
 		ImGui::PopStyleColor();
 		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip("Enregistrement en cours - cliquer pour suspendre");
-	} else if (ImGui::Button("Pause")) {
+			ImGui::SetTooltip("%s", tr("Recording - click to pause", "Enregistrement en cours - cliquer pour suspendre"));
+	} else if (ImGui::Button(tr("Paused###rec", "Pause###rec"))) {
 		mRec.recording = true;
 	} else if (ImGui::IsItemHovered()) {
-		ImGui::SetTooltip("Enregistrement suspendu - cliquer pour reprendre");
+		ImGui::SetTooltip("%s", tr("Recording paused - click to resume", "Enregistrement suspendu - cliquer pour reprendre"));
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Effacer"))
+	if (ImGui::Button(tr("Clear###clear", "Effacer###clear")))
 		mRec.clearData();
-	ImGui::SameLine();
-	ImGui::Checkbox("Suivre", &mFollow);
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("L'axe des temps suit le dernier echantillon.\n"
-		                  "Zoomer / deplacer un graphique desactive le suivi.");
+		ImGui::SetTooltip("%s", tr("Erase recorded data (channels are kept)",
+		                            "Efface les donnees enregistrees (les canaux restent)"));
+	ImGui::SameLine();
+	ImGui::Checkbox(tr("Follow###follow", "Suivre###follow"), &mFollow);
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", tr("The time axis follows the latest sample.\n"
+		                           "Zooming / panning a plot turns follow off.",
+		                           "L'axe des temps suit le dernier echantillon.\n"
+		                           "Zoomer / deplacer un graphique desactive le suivi."));
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(110.0f);
 	ImGui::SliderFloat("##window", &mWindowSec, 5.0f, 600.0f, "%.0f s", ImGuiSliderFlags_Logarithmic);
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Duree affichee en mode suivi");
+		ImGui::SetTooltip("%s", tr("Time span shown in follow mode", "Duree affichee en mode suivi"));
 
 	ImGui::SameLine();
-	static const char* kPeriods[] = { "Chaque frame", "20 Hz", "10 Hz", "5 Hz", "1 Hz" };
+	const char* kPeriods[] = { tr("Every frame", "Chaque frame"), "20 Hz", "10 Hz", "5 Hz", "1 Hz" };
 	static const float kPeriodMs[] = { 0.0f, 50.0f, 100.0f, 200.0f, 1000.0f };
 	int cur = 0;
 	for (int i = 0; i < 5; ++i)
@@ -188,7 +216,7 @@ void PlotWindow::drawToolbar()
 		savePrefs();
 	}
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Periode d'echantillonnage (temps simulateur)");
+		ImGui::SetTooltip("%s", tr("Sampling period (simulator time)", "Periode d'echantillonnage (temps simulateur)"));
 
 	ImGui::SameLine();
 	if (ImGui::Button("Export CSV"))
@@ -196,18 +224,28 @@ void PlotWindow::drawToolbar()
 	ImGui::SameLine();
 	ImGui::Checkbox("Excel FR", &mExcelFr);
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Separateur ';' et virgule decimale");
+		ImGui::SetTooltip("%s", tr("';' separator and decimal comma (French Excel)", "Separateur ';' et virgule decimale"));
 
 	ImGui::SameLine();
-	if (ImGui::SmallButton(isPoppedOut() ? "Rattacher" : "Detacher"))
+	if (ImGui::SmallButton(isPoppedOut() ? tr("Dock###pop", "Rattacher###pop") : tr("Undock###pop", "Detacher###pop")))
 		isPoppedOut() ? popIn() : popOut();
 
 	ImGui::SameLine();
+	if (ImGui::SmallButton(gLang == Lang::FR ? "FR###lang" : "EN###lang")) {
+		gLang = gLang == Lang::FR ? Lang::EN : Lang::FR;
+		savePrefs();
+		if (onLanguageChanged)
+			onLanguageChanged();
+	}
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", tr("Language: English (click for French)", "Langue : francais (cliquer pour l'anglais)"));
+
+	ImGui::SameLine();
 	const float span = mRec.size() ? mRec.lastTime() - mRec.firstTime() : 0.0f;
-	ImGui::TextColored(kColDim, "%d ech. / %.0f s", mRec.size(), span);
+	ImGui::TextColored(kColDim, tr("%d samples / %.0f s", "%d ech. / %.0f s"), mRec.size(), span);
 	if (mRec.size() >= mRec.capacity()) {
 		ImGui::SameLine();
-		ImGui::TextColored(kColDim, "(buffer plein)");
+		ImGui::TextColored(kColDim, "%s", tr("(buffer full)", "(buffer plein)"));
 	}
 
 	if (mTime - mStatusTime < 5.0f) {
@@ -219,21 +257,24 @@ void PlotWindow::drawToolbar()
 void PlotWindow::drawChannelPanel()
 {
 	// Ajout manuel
-	ImGui::SetNextItemWidth(-60.0f);
-	const bool enter = ImGui::InputTextWithHint("##add", "dataref ou dataref[i]", mAddBuf, sizeof(mAddBuf),
+	ImGui::SetNextItemWidth(-ImGui::CalcTextSize(tr("Add", "Ajouter")).x - 2.0f * ImGui::GetStyle().FramePadding.x - ImGui::GetStyle().ItemSpacing.x);
+	const bool enter = ImGui::InputTextWithHint("##add", tr("dataref or dataref[i]", "dataref ou dataref[i]"), mAddBuf, sizeof(mAddBuf),
 	                                            ImGuiInputTextFlags_EnterReturnsTrue);
 	ImGui::SameLine();
-	if ((ImGui::Button("Ajouter") || enter) && mAddBuf[0]) {
+	if ((ImGui::Button(tr("Add###add", "Ajouter###add")) || enter) && mAddBuf[0]) {
 		addChannel(mAddBuf);
 		mAddBuf[0] = 0;
 	}
-	if (ImGui::Button(mShowCatalog ? "Fermer la liste des datarefs" : "Parcourir les datarefs..."))
+	if (ImGui::Button(mShowCatalog ? tr("Close dataref list###cat", "Fermer la liste des datarefs###cat")
+	                                : tr("Browse datarefs...###cat", "Parcourir les datarefs...###cat")))
 		mShowCatalog = !mShowCatalog;
 
 	// Canaux
-	ImGui::SeparatorText("Canaux");
+	ImGui::SeparatorText(tr("Channels", "Canaux"));
+	drawListTools();
 	if (mRec.channelCount() == 0)
-		ImGui::TextDisabled("Aucun canal.\nSaisissez un dataref ou parcourez la liste.");
+		ImGui::TextDisabled("%s", tr("No channel.\nType a dataref, browse the list or load a saved list.",
+		                             "Aucun canal.\nSaisissez un dataref, parcourez la liste ou chargez une liste."));
 
 	int removeIdx = -1;
 	const float tableH = mShowCatalog ? ImGui::GetContentRegionAvail().y * 0.45f : 0.0f;
@@ -241,10 +282,10 @@ void PlotWindow::drawChannelPanel()
 	    ImGui::BeginTable("##channels", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
 	                      ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerV, ImVec2(0.0f, tableH))) {
 		ImGui::TableSetupScrollFreeze(0, 1);
-		ImGui::TableSetupColumn("Canal", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("Valeur", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+		ImGui::TableSetupColumn(tr("Channel", "Canal"), ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn(tr("Value", "Valeur"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
 		ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthFixed, 48.0f);
-		ImGui::TableSetupColumn("Log.", ImGuiTableColumnFlags_WidthFixed, 26.0f);
+		ImGui::TableSetupColumn(tr("Bool", "Log."), ImGuiTableColumnFlags_WidthFixed, 26.0f);
 		ImGui::TableHeadersRow();
 		for (int i = 0; i < mRec.channelCount(); ++i) {
 			Channel& c = mRec.channel(i);
@@ -253,8 +294,11 @@ void PlotWindow::drawChannelPanel()
 
 			ImGui::TableSetColumnIndex(0);
 			ImGui::ColorEdit3("##col", c.color, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+			if (ImGui::IsItemDeactivatedAfterEdit())
+				savePrefs();
 			ImGui::SameLine();
-			ImGui::Checkbox("##vis", &c.visible);
+			if (ImGui::Checkbox("##vis", &c.visible))
+				savePrefs();
 			ImGui::SameLine();
 			const std::string sn = shortName(c.spec);
 			if (!c.ref)
@@ -263,11 +307,11 @@ void PlotWindow::drawChannelPanel()
 				ImGui::TextUnformatted(sn.c_str());
 			if (ImGui::IsItemHovered())
 				ImGui::SetTooltip("%s\n%s%s", c.spec.c_str(), DatarefCatalog::typeLabel(c.types),
-				                  c.ref ? "" : "\nintrouvable (re-essai toutes les 2 s)");
+				                  c.ref ? "" : tr("\nnot found (retry every 2 s)", "\nintrouvable (re-essai toutes les 2 s)"));
 			if (ImGui::BeginPopupContextItem("##ctx")) {
-				if (ImGui::MenuItem("Supprimer"))
+				if (ImGui::MenuItem(tr("Remove", "Supprimer")))
 					removeIdx = i;
-				if (ImGui::MenuItem("Copier le nom"))
+				if (ImGui::MenuItem(tr("Copy name", "Copier le nom")))
 					ImGui::SetClipboardText(c.spec.c_str());
 				ImGui::EndPopup();
 			}
@@ -286,7 +330,7 @@ void PlotWindow::drawChannelPanel()
 			ImGui::TableSetColumnIndex(2);
 			if (!c.digital) {
 				ImGui::SetNextItemWidth(-1.0f);
-				const char* panels[] = { "1", "2", "3", "4" };
+				static const char* panels[Recorder::kMaxPanels] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 				if (ImGui::Combo("##panel", &c.panel, panels, Recorder::kMaxPanels))
 					savePrefs();
 			}
@@ -295,7 +339,7 @@ void PlotWindow::drawChannelPanel()
 			if (ImGui::Checkbox("##dig", &c.digital))
 				savePrefs();
 			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("Trace logique (0/1), dans le panneau 'Logique'");
+				ImGui::SetTooltip("%s", tr("Boolean trace (0/1), in the 'Logic' panel", "Trace logique (0/1), dans le panneau 'Logique'"));
 			ImGui::PopID();
 		}
 		ImGui::EndTable();
@@ -317,11 +361,11 @@ void PlotWindow::drawCatalog()
 	ImGui::SetNextItemWidth(-1.0f);
 	mCatalogFilter.Draw("##catfilter");
 	ImGui::SetNextItemWidth(70.0f);
-	ImGui::InputInt("indice", &mArrayIndex);
+	ImGui::InputInt(tr("index###idx", "indice###idx"), &mArrayIndex);
 	if (mArrayIndex < 0)
 		mArrayIndex = 0;
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("Element utilise pour les datarefs tableaux");
+		ImGui::SetTooltip("%s", tr("Element used for array datarefs", "Element utilise pour les datarefs tableaux"));
 
 	std::vector<int> rows;
 	const auto& entries = mCatalog.entries();
@@ -331,11 +375,11 @@ void PlotWindow::drawCatalog()
 			continue;
 		rows.push_back(i);
 	}
-	ImGui::TextColored(kColDim, "%d / %d (double-clic pour tracer)", (int)rows.size(), (int)entries.size());
+	ImGui::TextColored(kColDim, tr("%d / %d (double-click to plot)", "%d / %d (double-clic pour tracer)"), (int)rows.size(), (int)entries.size());
 
 	if (ImGui::BeginTable("##catalog", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
 	                      ImGuiTableFlags_SizingFixedFit)) {
-		ImGui::TableSetupColumn("Nom", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn(tr("Name", "Nom"), ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 50.0f);
 		ImGuiListClipper clipper;
 		clipper.Begin((int)rows.size());
@@ -366,7 +410,7 @@ void PlotWindow::drawCatalog()
 void PlotWindow::drawPlots()
 {
 	// Panneaux utilises
-	bool usedPanel[Recorder::kMaxPanels] = { false, false, false, false };
+	bool usedPanel[Recorder::kMaxPanels] = {};
 	std::vector<int> digital;
 	for (int i = 0; i < mRec.channelCount(); ++i) {
 		const Channel& c = mRec.channel(i);
@@ -384,7 +428,7 @@ void PlotWindow::drawPlots()
 	const bool hasLogic = !digital.empty();
 	const int rows = (int)panels.size() + (hasLogic ? 1 : 0);
 	if (rows == 0) {
-		ImGui::TextDisabled("Rien a tracer.");
+		ImGui::TextDisabled("%s", tr("Nothing to plot.", "Rien a tracer."));
 		return;
 	}
 
@@ -407,7 +451,10 @@ void PlotWindow::drawPlots()
 	for (int row = 0; row < rows; ++row) {
 		const bool logic = hasLogic && row == rows - 1;
 		char id[32];
-		std::snprintf(id, sizeof(id), logic ? "Logique##plogic" : "##p%d", logic ? 0 : panels[row]);
+		if (logic)
+			std::snprintf(id, sizeof(id), "%s###plogic", tr("Logic", "Logique"));
+		else
+			std::snprintf(id, sizeof(id), "##p%d", panels[row]);
 		if (!ImPlot::BeginPlot(id, ImVec2(-1, 0), ImPlotFlags_NoTitle | (logic ? ImPlotFlags_NoLegend : 0)))
 			continue;
 
@@ -526,7 +573,7 @@ void PlotWindow::drawHoverTooltip()
 void PlotWindow::exportCsv()
 {
 	if (mRec.size() == 0) {
-		setStatus("Rien a exporter", true);
+		setStatus(tr("Nothing to export", "Rien a exporter"), true);
 		return;
 	}
 	const std::string dir = outputDir();
@@ -546,29 +593,217 @@ void PlotWindow::exportCsv()
 
 	std::string err;
 	if (mRec.exportCsv(path, mExcelFr, &err))
-		setStatus("Exporte : " + path);
+		setStatus(std::string(tr("Exported: ", "Exporte : ")) + path);
 	else
 		setStatus(err, true);
 }
 
 // ----------------------------------------------------------------------------
-//  Preferences : Output/preferences/XPlotter.prf
-//    window <s> / period <ms> / excelfr <0|1>
-//    chan <panel> <digital> <visible> <spec>
+//  Listes de canaux
 // ----------------------------------------------------------------------------
+
+void PlotWindow::drawListTools()
+{
+	if (ImGui::SmallButton(tr("Save list...###lsave", "Sauver la liste...###lsave"))) {
+		if (!mListName[0])
+			std::snprintf(mListName, sizeof(mListName), "%s", "list");
+		ImGui::OpenPopup("##listsave");
+	}
+	ImGui::SameLine();
+	if (ImGui::SmallButton(tr("Load list...###lload", "Charger une liste...###lload"))) {
+		refreshListFiles();
+		ImGui::OpenPopup("##listload");
+	}
+	ImGui::SameLine();
+	ImGui::BeginDisabled(mRec.channelCount() == 0);
+	if (ImGui::SmallButton(tr("Remove all###lclear", "Tout supprimer###lclear")))
+		ImGui::OpenPopup("##listclear");
+	ImGui::EndDisabled();
+
+	// --- Sauvegarde
+	if (ImGui::BeginPopup("##listsave")) {
+		ImGui::TextUnformatted(tr("Save the channel list as:", "Sauver la liste des canaux sous :"));
+		ImGui::SetNextItemWidth(220.0f);
+		if (ImGui::IsWindowAppearing())
+			ImGui::SetKeyboardFocusHere();
+		const bool enter = ImGui::InputText("##lname", mListName, sizeof(mListName), ImGuiInputTextFlags_EnterReturnsTrue);
+		const std::string name = sanitizeName(mListName);
+		std::error_code ec;
+		const bool exists = !name.empty() &&
+			std::filesystem::exists(std::filesystem::u8path(listsDir() + XPLMGetDirectorySeparator() + name + ".xpl"), ec);
+		if (exists)
+			ImGui::TextColored(kColOk, "%s", tr("A list with this name exists: it will be replaced.",
+			                                    "Une liste de ce nom existe : elle sera remplacee."));
+		ImGui::BeginDisabled(name.empty() || mRec.channelCount() == 0);
+		if (ImGui::Button(tr("Save###lsok", "Sauver###lsok")) || (enter && !name.empty() && mRec.channelCount() > 0)) {
+			saveList(name);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button(tr("Cancel###lscancel", "Annuler###lscancel")))
+			ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+	}
+
+	// --- Chargement
+	if (ImGui::BeginPopup("##listload")) {
+		if (mListFiles.empty()) {
+			ImGui::TextDisabled("%s", tr("No saved list.", "Aucune liste enregistree."));
+		} else {
+			ImGui::TextUnformatted(tr("Click a list to load it:", "Cliquer sur une liste pour la charger :"));
+			ImGui::Checkbox(tr("Add to current channels###lappend", "Ajouter aux canaux actuels###lappend"), &mListAppend);
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip("%s", tr("Unchecked: the current channels are replaced",
+				                           "Decoche : les canaux actuels sont remplaces"));
+			ImGui::Separator();
+			std::string toDelete;
+			for (const std::string& n : mListFiles) {
+				ImGui::PushID(n.c_str());
+				if (ImGui::Selectable(n.c_str())) {
+					loadList(n, mListAppend);
+					std::snprintf(mListName, sizeof(mListName), "%s", n.c_str());
+					ImGui::CloseCurrentPopup();
+				}
+				if (ImGui::BeginPopupContextItem("##lctx")) {
+					if (ImGui::MenuItem(tr("Delete this list", "Supprimer cette liste")))
+						toDelete = n;
+					ImGui::EndPopup();
+				}
+				ImGui::PopID();
+			}
+			ImGui::TextColored(kColDim, "%s", tr("Right-click: delete", "Clic droit : supprimer"));
+			if (!toDelete.empty()) {
+				std::error_code ec;
+				std::filesystem::remove(std::filesystem::u8path(listsDir() + XPLMGetDirectorySeparator() + toDelete + ".xpl"), ec);
+				refreshListFiles();
+			}
+		}
+		ImGui::EndPopup();
+	}
+
+	// --- Tout supprimer (confirmation)
+	if (ImGui::BeginPopup("##listclear")) {
+		ImGui::Text(tr("Remove all %d channels?", "Supprimer les %d canaux ?"), mRec.channelCount());
+		if (ImGui::Button(tr("Remove###lcok", "Supprimer###lcok"))) {
+			mRec.removeAllChannels();
+			savePrefs();
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button(tr("Cancel###lccancel", "Annuler###lccancel")))
+			ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+	}
+}
+
+void PlotWindow::refreshListFiles()
+{
+	mListFiles.clear();
+	std::error_code ec;
+	for (std::filesystem::directory_iterator it(std::filesystem::u8path(listsDir()), ec), end; !ec && it != end; it.increment(ec)) {
+		const std::filesystem::path& p = it->path();
+		if (p.extension() == ".xpl")
+			mListFiles.push_back(p.stem().u8string());
+	}
+	std::sort(mListFiles.begin(), mListFiles.end());
+}
+
+bool PlotWindow::saveList(const std::string& name)
+{
+	std::error_code ec;
+	std::filesystem::create_directories(std::filesystem::u8path(listsDir()), ec);
+	const std::string path = listsDir() + XPLMGetDirectorySeparator() + name + ".xpl";
+	std::ofstream f(std::filesystem::u8path(path));
+	if (!f) {
+		setStatus(std::string(tr("Cannot write ", "Impossible d'ecrire ")) + path, true);
+		return false;
+	}
+	writeChannels(f);
+	setStatus(std::string(tr("List saved: ", "Liste sauvee : ")) + name);
+	return true;
+}
+
+bool PlotWindow::loadList(const std::string& name, bool append)
+{
+	const std::string path = listsDir() + XPLMGetDirectorySeparator() + name + ".xpl";
+	std::ifstream f(std::filesystem::u8path(path));
+	if (!f) {
+		setStatus(std::string(tr("Cannot read ", "Impossible de lire ")) + path, true);
+		return false;
+	}
+	if (!append)
+		mRec.removeAllChannels();
+	std::string line;
+	while (std::getline(f, line)) {
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
+		std::istringstream is(line);
+		std::string key;
+		is >> key;
+		readChannelLine(key, is);
+	}
+	savePrefs();
+	setStatus(std::string(tr("List loaded: ", "Liste chargee : ")) + name);
+	return true;
+}
+
+// ----------------------------------------------------------------------------
+//  Preferences : Output/preferences/XPlotter.prf
+//    lang <en|fr> / window <s> / period <ms> / excelfr <0|1>
+//    chan <panel> <digital> <visible> <spec>
+//    color <r> <g> <b>          (couleur du canal precedent)
+//  Les listes de canaux (.xpl) n'ont que les lignes chan / color.
+// ----------------------------------------------------------------------------
+
+void PlotWindow::writeChannels(std::ostream& f) const
+{
+	for (int i = 0; i < mRec.channelCount(); ++i) {
+		const Channel& c = mRec.channel(i);
+		f << "chan " << c.panel << " " << (c.digital ? 1 : 0) << " " << (c.visible ? 1 : 0) << " " << c.spec << "\n";
+		f << "color " << c.color[0] << " " << c.color[1] << " " << c.color[2] << "\n";
+	}
+}
+
+bool PlotWindow::readChannelLine(const std::string& key, std::istream& is)
+{
+	if (key == "chan") {
+		int panel = 0, dig = 0, vis = 1;
+		std::string spec;
+		is >> panel >> dig >> vis;
+		std::getline(is, spec);
+		mLastLoaded = mRec.addChannel(spec);
+		if (mLastLoaded >= 0) {
+			Channel& c = mRec.channel(mLastLoaded);
+			c.panel = (panel >= 0 && panel < Recorder::kMaxPanels) ? panel : 0;
+			c.digital = dig != 0;
+			c.visible = vis != 0;
+		}
+		return true;
+	}
+	if (key == "color") {
+		float r = 1.0f, g = 1.0f, b = 1.0f;
+		if ((is >> r >> g >> b) && mLastLoaded >= 0 && mLastLoaded < mRec.channelCount()) {
+			Channel& c = mRec.channel(mLastLoaded);
+			c.color[0] = std::clamp(r, 0.0f, 1.0f);
+			c.color[1] = std::clamp(g, 0.0f, 1.0f);
+			c.color[2] = std::clamp(b, 0.0f, 1.0f);
+		}
+		return true;
+	}
+	return false;
+}
 
 void PlotWindow::savePrefs() const
 {
 	std::ofstream f(prefsFile());
 	if (!f)
 		return;
+	f << "lang " << (gLang == Lang::FR ? "fr" : "en") << "\n";
 	f << "window " << mWindowSec << "\n";
 	f << "period " << mRec.periodMs << "\n";
 	f << "excelfr " << (mExcelFr ? 1 : 0) << "\n";
-	for (int i = 0; i < mRec.channelCount(); ++i) {
-		const Channel& c = mRec.channel(i);
-		f << "chan " << c.panel << " " << (c.digital ? 1 : 0) << " " << (c.visible ? 1 : 0) << " " << c.spec << "\n";
-	}
+	writeChannels(f);
 }
 
 void PlotWindow::loadPrefs()
@@ -583,7 +818,11 @@ void PlotWindow::loadPrefs()
 		std::istringstream is(line);
 		std::string key;
 		is >> key;
-		if (key == "window") {
+		if (key == "lang") {
+			std::string v;
+			is >> v;
+			gLang = v == "fr" ? Lang::FR : Lang::EN;
+		} else if (key == "window") {
 			is >> mWindowSec;
 			if (mWindowSec < 5.0f || mWindowSec > 600.0f)
 				mWindowSec = 60.0f;
@@ -593,18 +832,8 @@ void PlotWindow::loadPrefs()
 			int v = 0;
 			is >> v;
 			mExcelFr = v != 0;
-		} else if (key == "chan") {
-			int panel = 0, dig = 0, vis = 1;
-			std::string spec;
-			is >> panel >> dig >> vis;
-			std::getline(is, spec);
-			const int idx = mRec.addChannel(spec);
-			if (idx >= 0) {
-				Channel& c = mRec.channel(idx);
-				c.panel = (panel >= 0 && panel < Recorder::kMaxPanels) ? panel : 0;
-				c.digital = dig != 0;
-				c.visible = vis != 0;
-			}
+		} else {
+			readChannelLine(key, is);
 		}
 	}
 }

@@ -18,6 +18,7 @@
 #include "ui/ImGuiXPWindow.h"
 
 #include "DatarefCatalog.h"
+#include "Lang.h"
 #include "PlotWindow.h"
 #include "Recorder.h"
 
@@ -35,6 +36,7 @@ xplotter::PlotWindow*     gWindow = nullptr;
 XPLMFlightLoopID          gLoop = nullptr;
 XPLMMenuID                gMenu = nullptr;
 int                       gMenuItem = -1;
+int                       gToggleItem = -1;
 XPLMCommandRef            gToggleCmd = nullptr;
 float                     gRetryTimer = 0.0f;
 
@@ -73,13 +75,20 @@ float flightLoop(float elapsed, float, int, void*)
 	return -1.0f;
 }
 
+void updateMenuNames()
+{
+	if (gMenu && gToggleItem >= 0)
+		XPLMSetMenuItemName(gMenu, gToggleItem,
+		                    xplotter::tr("Show / hide the plotter", "Afficher / masquer le traceur"), 0);
+}
+
 } // namespace
 
 PLUGIN_API int XPluginStart(char* outName, char* outSig, char* outDesc)
 {
 	std::strcpy(outName, "XPlotter");
 	std::strcpy(outSig, XPLOTTER_PLUGIN_SIG);
-	std::strcpy(outDesc, "Traceur temporel de datarefs");
+	std::strcpy(outDesc, "Dataref time plotter");
 
 	XPLMEnableFeature("XPLM_USE_NATIVE_PATHS", 1);
 	XPLMEnableFeature("XPLM_WANTS_DATAREF_NOTIFICATIONS", 1);
@@ -89,13 +98,15 @@ PLUGIN_API int XPluginStart(char* outName, char* outSig, char* outDesc)
 	gWindow = new xplotter::PlotWindow(*gRecorder, *gCatalog);
 	gWindow->loadPrefs();
 
-	gToggleCmd = XPLMCreateCommand("xplotter/toggle", "XPlotter : afficher / masquer le traceur");
+	gToggleCmd = XPLMCreateCommand("xplotter/toggle", "XPlotter: show / hide the plotter");
 	XPLMRegisterCommandHandler(gToggleCmd, toggleCommand, 1, nullptr);
 
 	gMenuItem = XPLMAppendMenuItem(XPLMFindPluginsMenu(), "XPlotter", nullptr, 0);
 	gMenu = XPLMCreateMenu("XPlotter", XPLMFindPluginsMenu(), gMenuItem, menuHandler, nullptr);
 	// L'item de menu declenche la commande (le raccourci clavier s'affiche dans le menu)
-	XPLMAppendMenuItemWithCommand(gMenu, "Afficher / masquer le traceur", gToggleCmd);
+	gToggleItem = XPLMAppendMenuItemWithCommand(gMenu, "Show / hide the plotter", gToggleCmd);
+	updateMenuNames();   // langue lue dans les preferences
+	gWindow->onLanguageChanged = updateMenuNames;
 
 	XPLMCreateFlightLoop_t fl;
 	fl.structSize = sizeof(fl);

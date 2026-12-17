@@ -38,7 +38,7 @@ struct Channel {
 class Recorder {
 public:
 	static constexpr int kCapacity = 60 * 60 * 10;   // 10 min a 60 Hz
-	static constexpr int kMaxPanels = 4;
+	static constexpr int kMaxPanels = 8;
 
 	Recorder();
 
@@ -46,6 +46,7 @@ public:
 	// ou -1 (message dans error). Un canal deja present n'est pas duplique.
 	int  addChannel(const std::string& spec, std::string* error = nullptr);
 	void removeChannel(int i);
+	void removeAllChannels();
 	void clearData();
 
 	// A appeler a chaque frame (boucle de vol). Echantillonne si la periode

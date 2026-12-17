@@ -1,4 +1,5 @@
 #include "Recorder.h"
+#include "Lang.h"
 
 #include <cmath>
 #include <cstdio>
@@ -112,7 +113,7 @@ int Recorder::addChannel(const std::string& rawSpec, std::string* error)
 	const std::string spec = trim(rawSpec);
 	if (spec.empty()) {
 		if (error)
-			*error = "Nom de dataref vide";
+			*error = tr("Empty dataref name", "Nom de dataref vide");
 		return -1;
 	}
 	for (int i = 0; i < (int)mChannels.size(); ++i)
@@ -133,7 +134,8 @@ int Recorder::addChannel(const std::string& rawSpec, std::string* error)
 	c.values.assign(kCapacity, kNaN);
 	mChannels.push_back(std::move(c));
 	if (!found && error)
-		*error = "Dataref introuvable pour l'instant (re-essai automatique) : " + spec;
+		*error = std::string(tr("Dataref not found yet (will retry automatically): ",
+		                        "Dataref introuvable pour l'instant (re-essai automatique) : ")) + spec;
 	return (int)mChannels.size() - 1;
 }
 
@@ -141,6 +143,12 @@ void Recorder::removeChannel(int i)
 {
 	if (i >= 0 && i < (int)mChannels.size())
 		mChannels.erase(mChannels.begin() + i);
+}
+
+void Recorder::removeAllChannels()
+{
+	mChannels.clear();
+	mColorIndex = 0;
 }
 
 void Recorder::clearData()
@@ -220,7 +228,7 @@ bool Recorder::exportCsv(const std::string& path, bool excelFr, std::string* err
 	std::ofstream f(path, std::ios::binary);
 	if (!f) {
 		if (error)
-			*error = "Impossible d'ecrire " + path;
+			*error = std::string(tr("Cannot write ", "Impossible d'ecrire ")) + path;
 		return false;
 	}
 	const char sep = excelFr ? ';' : ',';

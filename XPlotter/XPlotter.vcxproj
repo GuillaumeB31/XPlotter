@@ -16,6 +16,7 @@
     <ClInclude Include="PlotWindow.h" />
     <ClInclude Include="..\Common\ui\ImGuiXPWindow.h" />
     <ClInclude Include="XPlotterAPI.h" />
+    <ClInclude Include="Lang.h" />
     <ClInclude Include="..\third_party\imgui\imgui.h" />
     <ClInclude Include="..\third_party\imgui\imconfig.h" />
     <ClInclude Include="..\third_party\implot\implot.h" />
