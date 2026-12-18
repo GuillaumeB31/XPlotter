@@ -88,7 +88,7 @@ PLUGIN_API int XPluginStart(char* outName, char* outSig, char* outDesc)
 {
 	std::strcpy(outName, "XPlotter");
 	std::strcpy(outSig, XPLOTTER_PLUGIN_SIG);
-	std::strcpy(outDesc, "Dataref time plotter");
+	std::strcpy(outDesc, "Dataref time plotter v" XPLOTTER_VERSION);
 
 	XPLMEnableFeature("XPLM_USE_NATIVE_PATHS", 1);
 	XPLMEnableFeature("XPLM_WANTS_DATAREF_NOTIFICATIONS", 1);

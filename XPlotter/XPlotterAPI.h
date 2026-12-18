@@ -15,7 +15,10 @@
 // ============================================================================
 
 // Signature du plugin XPlotter (XPluginStart -> outSig)
-#define XPLOTTER_PLUGIN_SIG "xplotter"
+#define XPLOTTER_PLUGIN_SIG "nemov31.xplotter"
+
+// Version de XPlotter (affichee dans le Plugin Admin d'X-Plane)
+#define XPLOTTER_VERSION "1.0.0"
 
 // Message XPLMSendMessageToPlugin : inParam = const char* nom du dataref
 // (eventuellement suffixe par "[i]" pour un element de tableau).
