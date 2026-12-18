@@ -61,17 +61,17 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>false</LinkIncremental>
-    <TargetName>win</TargetName>
+    <TargetName>XPlotter</TargetName>
     <TargetExt>.xpl</TargetExt>
-    <OutDir>.\Debug\plugins\XPlotter\64\</OutDir>
+    <OutDir>.\Debug\plugins\XPlotter\win_x64\</OutDir>
     <IntDir>.\Debug\64\</IntDir>
     <GenerateManifest>false</GenerateManifest>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
-    <TargetName>win</TargetName>
+    <TargetName>XPlotter</TargetName>
     <TargetExt>.xpl</TargetExt>
-    <OutDir>.\Release\plugins\XPlotter\64\</OutDir>
+    <OutDir>.\Release\plugins\XPlotter\win_x64\</OutDir>
     <IntDir>.\Release\64\</IntDir>
     <GenerateManifest>false</GenerateManifest>
   </PropertyGroup>

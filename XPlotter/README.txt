@@ -12,7 +12,7 @@ Requirements
 
 Installation
   Copy the "XPlotter" folder into "X-Plane 12/Resources/plugins/".
-  You should get: X-Plane 12/Resources/plugins/XPlotter/64/win.xpl
+  You should get: X-Plane 12/Resources/plugins/XPlotter/win_x64/XPlotter.xpl
 
 Use
   Menu Plugins > XPlotter > Show / hide the plotter,
@@ -44,7 +44,7 @@ Configuration requise
 
 Installation
   Copier le dossier "XPlotter" dans "X-Plane 12/Resources/plugins/".
-  On doit obtenir : X-Plane 12/Resources/plugins/XPlotter/64/win.xpl
+  On doit obtenir : X-Plane 12/Resources/plugins/XPlotter/win_x64/XPlotter.xpl
 
 Utilisation
   Menu Plugins > XPlotter > Show / hide the plotter,

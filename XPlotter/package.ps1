@@ -7,7 +7,7 @@
 #  -> XPlotter\dist\XPlotter_v<version>.zip
 #
 #  Contenu du zip :
-#    XPlotter/64/win.xpl
+#    XPlotter/win_x64/XPlotter.xpl
 #    XPlotter/README.txt
 #    XPlotter/LICENSES.txt   (XPlotter + Dear ImGui + ImPlot)
 #  Le .pdb (symboles de debogage) n'est pas inclus : le garder de cote pour
@@ -23,16 +23,16 @@ $api = Get-Content (Join-Path $here 'XPlotterAPI.h') -Raw
 if ($api -notmatch '#define\s+XPLOTTER_VERSION\s+"([^"]+)"') { throw 'XPLOTTER_VERSION introuvable dans XPlotterAPI.h' }
 $version = $Matches[1]
 
-$xpl = Join-Path $here 'Release\plugins\XPlotter\64\win.xpl'
+$xpl = Join-Path $here 'Release\plugins\XPlotter\win_x64\XPlotter.xpl'
 if (-not (Test-Path $xpl)) { throw "Build Release introuvable : $xpl (compiler en Release x64 d'abord)" }
 
 $dist  = Join-Path $here 'dist'
 $stage = Join-Path $dist 'stage'
 $pkg   = Join-Path $stage 'XPlotter'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-New-Item -ItemType Directory -Force -Path (Join-Path $pkg '64') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $pkg 'win_x64') | Out-Null
 
-Copy-Item $xpl (Join-Path $pkg '64\win.xpl')
+Copy-Item $xpl (Join-Path $pkg 'win_x64\XPlotter.xpl')
 
 # README avec la version
 $readme = (Get-Content (Join-Path $here 'README.txt') -Raw).Replace('{VERSION}', $version)
