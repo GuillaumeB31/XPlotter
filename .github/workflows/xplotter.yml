@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
   push:
     tags: [ 'xplotter-v*' ]
+    branches: [ 'ccr-944f9571-r8usom' ]   # TEMPORAIRE : verification avant fusion
 
 jobs:
   build:
