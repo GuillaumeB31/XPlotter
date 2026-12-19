@@ -15,6 +15,8 @@ Installation
   Copy the "XPlotter" folder into "X-Plane 12/Resources/plugins/".
   You should get: X-Plane 12/Resources/plugins/XPlotter/win_x64/XPlotter.xpl
   (X-Plane picks win_x64, lin_x64 or mac_x64 for your system by itself.)
+  macOS: if X-Plane refuses to load the plugin after a download, run in Terminal
+    xattr -dr com.apple.quarantine "<X-Plane 12>/Resources/plugins/XPlotter"
 
 Use
   Menu Plugins > XPlotter > Show / hide the plotter,
@@ -49,6 +51,9 @@ Installation
   Copier le dossier "XPlotter" dans "X-Plane 12/Resources/plugins/".
   On doit obtenir : X-Plane 12/Resources/plugins/XPlotter/win_x64/XPlotter.xpl
   (X-Plane choisit seul win_x64, lin_x64 ou mac_x64 selon le systeme.)
+  macOS : si X-Plane refuse de charger le plugin apres un telechargement, lancer
+  dans le Terminal
+    xattr -dr com.apple.quarantine "<X-Plane 12>/Resources/plugins/XPlotter"
 
 Utilisation
   Menu Plugins > XPlotter > Show / hide the plotter,
