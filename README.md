@@ -40,9 +40,14 @@ Sous Linux il faut les en-têtes OpenGL (`libgl-dev`).
 
 ### Les trois systèmes — GitHub Actions
 
-Onglet **Actions** > **XPlotter** > **Run workflow**, ou pousser un tag `xplotter-v<version>`.
-L'artefact `XPlotter_v<version>` contient le dossier `XPlotter/` prêt à zipper :
+Onglet **Actions** > **XPlotter** > **Run workflow**. L'artefact `XPlotter_v<version>` contient le dossier `XPlotter/` prêt à zipper :
 `win_x64/`, `lin_x64/`, `mac_x64/`, `README.txt`, `LICENSES.txt`.
+
+### Publier une version
+
+1. Mettre à jour `XPLOTTER_VERSION` dans `src/XPlotterAPI.h` et pousser.
+2. Sur GitHub : **Releases** > **Draft a new release**, tag `v<version>` (ex. `v1.0.1`), publier.
+3. La compilation se lance seule et ajoute `XPlotter_v<version>.zip` à la release (quelques minutes).
 
 ## Version
 

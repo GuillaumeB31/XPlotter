@@ -1,16 +1,18 @@
 # Compilation de XPlotter pour Windows, Linux et macOS, et creation du zip
 # de distribution (les trois versions dans le meme dossier XPlotter/).
 #
-# Lancement : onglet Actions du depot GitHub > "XPlotter" > Run workflow,
-# ou automatiquement en poussant un tag xplotter-v* (ex. xplotter-v1.0.0).
-# Resultat : artefact "XPlotter_v<version>" en bas de la page du run.
+# Lancement : onglet Actions du depot GitHub > "XPlotter" > Run workflow
+#   -> artefact "XPlotter_v<version>" en bas de la page du run ;
+# ou en publiant une release GitHub (tag v<version>, ex. v1.0.0)
+#   -> XPlotter_v<version>.zip est ajoute automatiquement a la release.
+#   Le tag doit correspondre a XPLOTTER_VERSION (src/XPlotterAPI.h).
 
 name: XPlotter
 
 on:
   workflow_dispatch:
-  push:
-    tags: [ 'xplotter-v*' ]
+  release:
+    types: [ published ]
 
 jobs:
   build:
@@ -50,6 +52,8 @@ jobs:
   package:
     needs: build
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write   # ajout du zip a la release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -81,3 +85,17 @@ jobs:
         with:
           name: XPlotter_v${{ steps.pkg.outputs.version }}
           path: pkg
+      - name: Attach to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          set -e
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG different de la version du code (v$VERSION, src/XPlotterAPI.h)"
+            exit 1
+          fi
+          (cd pkg && zip -qr "../XPlotter_v$VERSION.zip" XPlotter)
+          gh release upload "$TAG" "XPlotter_v$VERSION.zip" --clobber --repo "$GITHUB_REPOSITORY"
