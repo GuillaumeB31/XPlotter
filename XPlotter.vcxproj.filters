@@ -4,7 +4,7 @@
     <Filter Include="XPlotter">
       <UniqueIdentifier>{2D4E6F80-1A3B-4C5D-8E9F-0A1B2C3D4E5F}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Common">
+    <Filter Include="ui">
       <UniqueIdentifier>{3E5F7091-2B4C-4D6E-9F0A-1B2C3D4E5F60}</UniqueIdentifier>
     </Filter>
     <Filter Include="third_party">
@@ -12,66 +12,66 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Recorder.h">
+    <ClInclude Include="src\Recorder.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
-    <ClInclude Include="DatarefCatalog.h">
+    <ClInclude Include="src\DatarefCatalog.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
-    <ClInclude Include="PlotWindow.h">
+    <ClInclude Include="src\PlotWindow.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
-    <ClInclude Include="..\Common\ui\ImGuiXPWindow.h">
-      <Filter>Common</Filter>
+    <ClInclude Include="src\ui\ImGuiXPWindow.h">
+      <Filter>ui</Filter>
     </ClInclude>
-    <ClInclude Include="XPlotterAPI.h">
+    <ClInclude Include="src\XPlotterAPI.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
-    <ClInclude Include="Lang.h">
+    <ClInclude Include="src\Lang.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
-    <ClInclude Include="..\third_party\imgui\imgui.h">
+    <ClInclude Include="third_party\imgui\imgui.h">
       <Filter>third_party</Filter>
     </ClInclude>
-    <ClInclude Include="..\third_party\imgui\imconfig.h">
+    <ClInclude Include="third_party\imgui\imconfig.h">
       <Filter>third_party</Filter>
     </ClInclude>
-    <ClInclude Include="..\third_party\implot\implot.h">
+    <ClInclude Include="third_party\implot\implot.h">
       <Filter>third_party</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="main.cpp">
+    <ClCompile Include="src\main.cpp">
       <Filter>XPlotter</Filter>
     </ClCompile>
-    <ClCompile Include="Recorder.cpp">
+    <ClCompile Include="src\Recorder.cpp">
       <Filter>XPlotter</Filter>
     </ClCompile>
-    <ClCompile Include="DatarefCatalog.cpp">
+    <ClCompile Include="src\DatarefCatalog.cpp">
       <Filter>XPlotter</Filter>
     </ClCompile>
-    <ClCompile Include="PlotWindow.cpp">
+    <ClCompile Include="src\PlotWindow.cpp">
       <Filter>XPlotter</Filter>
     </ClCompile>
-    <ClCompile Include="..\Common\ui\ImGuiXPWindow.cpp">
-      <Filter>Common</Filter>
+    <ClCompile Include="src\ui\ImGuiXPWindow.cpp">
+      <Filter>ui</Filter>
     </ClCompile>
-    <ClCompile Include="..\third_party\imgui\imgui.cpp">
+    <ClCompile Include="third_party\imgui\imgui.cpp">
       <Filter>third_party</Filter>
     </ClCompile>
-    <ClCompile Include="..\third_party\imgui\imgui_draw.cpp">
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp">
       <Filter>third_party</Filter>
     </ClCompile>
-    <ClCompile Include="..\third_party\imgui\imgui_tables.cpp">
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp">
       <Filter>third_party</Filter>
     </ClCompile>
-    <ClCompile Include="..\third_party\imgui\imgui_widgets.cpp">
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp">
       <Filter>third_party</Filter>
     </ClCompile>
-    <ClCompile Include="..\third_party\implot\implot.cpp">
+    <ClCompile Include="third_party\implot\implot.cpp">
       <Filter>third_party</Filter>
     </ClCompile>
-    <ClCompile Include="..\third_party\implot\implot_items.cpp">
+    <ClCompile Include="third_party\implot\implot_items.cpp">
       <Filter>third_party</Filter>
     </ClCompile>
   </ItemGroup>

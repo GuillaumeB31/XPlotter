@@ -1,11 +1,11 @@
 # ============================================================================
 #  XPlotter : compilation Windows / Linux / macOS avec CMake.
 #
-#  (Sous Windows, le projet Visual Studio XPlotter.vcxproj reste utilisable ;
+#  (Sous Windows, le projet Visual Studio XPlotter.sln reste utilisable ;
 #   ce fichier sert surtout a Linux, macOS et a la compilation automatique
 #   GitHub Actions : .github/workflows/xplotter.yml)
 #
-#    cmake -S XPlotter -B build -DCMAKE_BUILD_TYPE=Release
+#    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 #    cmake --build build --config Release
 #
 #  Resultat : build/XPlotter/<win_x64|lin_x64|mac_x64>/XPlotter.xpl
@@ -25,15 +25,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
-set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 set(SDK  ${ROOT}/third_party/XPSDK)
 
 add_library(XPlotter MODULE
-	main.cpp
-	Recorder.cpp
-	DatarefCatalog.cpp
-	PlotWindow.cpp
-	${ROOT}/Common/ui/ImGuiXPWindow.cpp
+	src/main.cpp
+	src/Recorder.cpp
+	src/DatarefCatalog.cpp
+	src/PlotWindow.cpp
+	${ROOT}/src/ui/ImGuiXPWindow.cpp
 	${ROOT}/third_party/imgui/imgui.cpp
 	${ROOT}/third_party/imgui/imgui_draw.cpp
 	${ROOT}/third_party/imgui/imgui_tables.cpp
@@ -43,8 +43,7 @@ add_library(XPlotter MODULE
 )
 
 target_include_directories(XPlotter PRIVATE
-	${CMAKE_CURRENT_SOURCE_DIR}
-	${ROOT}/Common
+	${ROOT}/src
 	${ROOT}/third_party/imgui
 	${ROOT}/third_party/implot
 	${SDK}/CHeaders/XPLM
@@ -66,7 +65,7 @@ elseif (APPLE)
 	target_compile_options(XPlotter PRIVATE -F${SDK}/Libraries/Mac)
 	target_link_options(XPlotter PRIVATE
 		-F${SDK}/Libraries/Mac
-		-exported_symbols_list ${CMAKE_CURRENT_SOURCE_DIR}/xplotter.sym_mac)
+		-exported_symbols_list ${ROOT}/src/xplotter.sym_mac)
 	target_link_libraries(XPlotter PRIVATE "-framework XPLM" "-framework OpenGL")
 	# Signature ad hoc : obligatoire pour qu'un plugin se charge sur Apple Silicon
 	add_custom_command(TARGET XPlotter POST_BUILD
@@ -80,7 +79,7 @@ else ()
 	target_link_options(XPlotter PRIVATE
 		-static-libstdc++ -static-libgcc
 		$<$<NOT:$<CONFIG:Debug>>:-s>
-		-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/xplotter.sym)
+		-Wl,--version-script=${ROOT}/src/xplotter.sym)
 endif ()
 
 set_target_properties(XPlotter PROPERTIES

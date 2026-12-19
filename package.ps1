@@ -3,8 +3,8 @@
 #
 #  1. Compiler XPlotter en Release x64 dans Visual Studio
 #  2. Lancer (depuis n'importe quel dossier) :
-#       powershell -ExecutionPolicy Bypass -File XPlotter\package.ps1
-#  -> XPlotter\dist\XPlotter_v<version>.zip
+#       powershell -ExecutionPolicy Bypass -File package.ps1
+#  -> out\XPlotter_v<version>.zip
 #
 #  Contenu du zip :
 #    XPlotter/win_x64/XPlotter.xpl
@@ -16,17 +16,17 @@
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$root = Split-Path $here -Parent
+$root = $here
 
 # Version lue dans XPlotterAPI.h
-$api = Get-Content (Join-Path $here 'XPlotterAPI.h') -Raw
+$api = Get-Content (Join-Path $here 'src\XPlotterAPI.h') -Raw
 if ($api -notmatch '#define\s+XPLOTTER_VERSION\s+"([^"]+)"') { throw 'XPLOTTER_VERSION introuvable dans XPlotterAPI.h' }
 $version = $Matches[1]
 
 $xpl = Join-Path $here 'Release\plugins\XPlotter\win_x64\XPlotter.xpl'
 if (-not (Test-Path $xpl)) { throw "Build Release introuvable : $xpl (compiler en Release x64 d'abord)" }
 
-$dist  = Join-Path $here 'dist'
+$dist  = Join-Path $here 'out'
 $stage = Join-Path $dist 'stage'
 $pkg   = Join-Path $stage 'XPlotter'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
@@ -35,7 +35,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $pkg 'win_x64') | Out-Null
 Copy-Item $xpl (Join-Path $pkg 'win_x64\XPlotter.xpl')
 
 # README avec la version
-$readme = (Get-Content (Join-Path $here 'README.txt') -Raw).Replace('{VERSION}', $version)
+$readme = (Get-Content (Join-Path $here 'dist\README.txt') -Raw).Replace('{VERSION}', $version)
 [IO.File]::WriteAllText((Join-Path $pkg 'README.txt'), ($readme -replace "`r?`n", "`r`n"))
 
 # LICENSES.txt construit depuis les fichiers de licence du depot

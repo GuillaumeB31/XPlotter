@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl-dev
       - name: Configure
-        run: cmake -S XPlotter -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Check (macOS)
@@ -59,7 +59,7 @@ jobs:
         id: pkg
         run: |
           set -e
-          VERSION=$(sed -n 's/^#define[[:space:]]*XPLOTTER_VERSION[[:space:]]*"\(.*\)".*/\1/p' XPlotter/XPlotterAPI.h)
+          VERSION=$(sed -n 's/^#define[[:space:]]*XPLOTTER_VERSION[[:space:]]*"\(.*\)".*/\1/p' src/XPlotterAPI.h)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           mkdir -p pkg/XPlotter
           for p in win_x64 lin_x64 mac_x64; do
@@ -67,7 +67,7 @@ jobs:
             cp bin/xpl-$p/XPlotter.xpl pkg/XPlotter/$p/
           done
           chmod +x pkg/XPlotter/lin_x64/XPlotter.xpl pkg/XPlotter/mac_x64/XPlotter.xpl
-          sed "s/{VERSION}/$VERSION/" XPlotter/README.txt > pkg/XPlotter/README.txt
+          sed "s/{VERSION}/$VERSION/" dist/README.txt > pkg/XPlotter/README.txt
           {
             printf 'XPlotter %s\r\n%s\r\n' "$VERSION" "=============================================================================="
             cat LICENSE; printf '\r\n'

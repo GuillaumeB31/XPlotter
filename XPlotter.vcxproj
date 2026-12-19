@@ -11,28 +11,28 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Recorder.h" />
-    <ClInclude Include="DatarefCatalog.h" />
-    <ClInclude Include="PlotWindow.h" />
-    <ClInclude Include="..\Common\ui\ImGuiXPWindow.h" />
-    <ClInclude Include="XPlotterAPI.h" />
-    <ClInclude Include="Lang.h" />
-    <ClInclude Include="..\third_party\imgui\imgui.h" />
-    <ClInclude Include="..\third_party\imgui\imconfig.h" />
-    <ClInclude Include="..\third_party\implot\implot.h" />
+    <ClInclude Include="src\Recorder.h" />
+    <ClInclude Include="src\DatarefCatalog.h" />
+    <ClInclude Include="src\PlotWindow.h" />
+    <ClInclude Include="src\ui\ImGuiXPWindow.h" />
+    <ClInclude Include="src\XPlotterAPI.h" />
+    <ClInclude Include="src\Lang.h" />
+    <ClInclude Include="third_party\imgui\imgui.h" />
+    <ClInclude Include="third_party\imgui\imconfig.h" />
+    <ClInclude Include="third_party\implot\implot.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="main.cpp" />
-    <ClCompile Include="Recorder.cpp" />
-    <ClCompile Include="DatarefCatalog.cpp" />
-    <ClCompile Include="PlotWindow.cpp" />
-    <ClCompile Include="..\Common\ui\ImGuiXPWindow.cpp" />
-    <ClCompile Include="..\third_party\imgui\imgui.cpp" />
-    <ClCompile Include="..\third_party\imgui\imgui_draw.cpp" />
-    <ClCompile Include="..\third_party\imgui\imgui_tables.cpp" />
-    <ClCompile Include="..\third_party\imgui\imgui_widgets.cpp" />
-    <ClCompile Include="..\third_party\implot\implot.cpp" />
-    <ClCompile Include="..\third_party\implot\implot_items.cpp" />
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\Recorder.cpp" />
+    <ClCompile Include="src\DatarefCatalog.cpp" />
+    <ClCompile Include="src\PlotWindow.cpp" />
+    <ClCompile Include="src\ui\ImGuiXPWindow.cpp" />
+    <ClCompile Include="third_party\imgui\imgui.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="third_party\implot\implot.cpp" />
+    <ClCompile Include="third_party\implot\implot_items.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
@@ -82,7 +82,7 @@
       <PreprocessorDefinitions>_DEBUG;WIN32;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;NOMINMAX;IBM=1;XPLM200;XPLM210;XPLM300;XPLM301;XPLM302;XPLM303;XPLM400;XPGUI_WITH_IMPLOT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>..\Common;..\third_party\imgui;..\third_party\implot;..\..\XPSDK\CHeaders\XPLM;..\..\XPSDK\CHeaders\Widgets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;third_party\imgui;third_party\implot;third_party\XPSDK\CHeaders\XPLM;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <Optimization>Disabled</Optimization>
@@ -90,7 +90,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>..\..\XPSDK\Libraries\Win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>third_party\XPSDK\Libraries\Win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>Opengl32.lib;XPLM_64.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>.\Debug\64\XPlotter.lib</ImportLibrary>
     </Link>
@@ -102,7 +102,7 @@
       <PreprocessorDefinitions>NDEBUG;WIN32;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;NOMINMAX;IBM=1;XPLM200;XPLM210;XPLM300;XPLM301;XPLM302;XPLM303;XPLM400;XPGUI_WITH_IMPLOT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>..\Common;..\third_party\imgui;..\third_party\implot;..\..\XPSDK\CHeaders\XPLM;..\..\XPSDK\CHeaders\Widgets;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;third_party\imgui;third_party\implot;third_party\XPSDK\CHeaders\XPLM;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <Optimization>MaxSpeed</Optimization>
@@ -111,7 +111,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>..\..\XPSDK\Libraries\Win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>third_party\XPSDK\Libraries\Win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>Opengl32.lib;XPLM_64.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>.\Release\64\XPlotter.lib</ImportLibrary>
     </Link>
