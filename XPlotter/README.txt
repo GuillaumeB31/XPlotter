@@ -8,7 +8,7 @@ in a window inside X-Plane. It works on its own, without any other plugin.
 
 Requirements
   - X-Plane 12 (does not load in X-Plane 11)
-  - Windows 64-bit, Linux 64-bit (glibc 2.35 or newer, e.g. Ubuntu 22.04+)
+  - Windows 64-bit, Linux 64-bit (glibc 2.34 or newer, e.g. Ubuntu 22.04+)
     or macOS 10.15+ (Apple Silicon and Intel)
 
 Installation
@@ -42,7 +42,7 @@ plugin), dans une fenetre d'X-Plane. Il fonctionne seul, sans autre plugin.
 
 Configuration requise
   - X-Plane 12 (ne se charge pas dans X-Plane 11)
-  - Windows 64 bits, Linux 64 bits (glibc 2.35 ou plus recent, ex. Ubuntu 22.04+)
+  - Windows 64 bits, Linux 64 bits (glibc 2.34 ou plus recent, ex. Ubuntu 22.04+)
     ou macOS 10.15+ (Apple Silicon et Intel)
 
 Installation

@@ -11,7 +11,6 @@ on:
   workflow_dispatch:
   push:
     tags: [ 'xplotter-v*' ]
-    branches: [ 'ccr-944f9571-r8usom' ]   # TEMPORAIRE : verification avant fusion
 
 jobs:
   build:
@@ -20,7 +19,7 @@ jobs:
       matrix:
         include:
           - { os: windows-2022, plat: win_x64 }
-          - { os: ubuntu-22.04, plat: lin_x64 }   # glibc 2.35 : Ubuntu 22.04 et plus recent
+          - { os: ubuntu-22.04, plat: lin_x64 }   # glibc 2.34 minimum (Ubuntu 22.04, Debian 12...)
           - { os: macos-latest, plat: mac_x64 }   # binaire universel arm64 + x86_64
     runs-on: ${{ matrix.os }}
     steps:
