@@ -1,0 +1,80 @@
+#pragma once
+#ifndef XPLOTTER_PLOTWINDOW_H
+#define XPLOTTER_PLOTWINDOW_H
+
+#include "ui/ImGuiXPWindow.h"
+
+#include "DatarefCatalog.h"
+#include "Recorder.h"
+
+#include <functional>
+#include <iosfwd>
+#include <string>
+#include <vector>
+
+namespace xplotter {
+
+class PlotWindow : public xpgui::ImGuiXPWindow {
+public:
+	PlotWindow(Recorder& recorder, DatarefCatalog& catalog);
+
+	// Ajout depuis l'exterieur (message d'un autre plugin, preferences...)
+	void addChannel(const std::string& spec);
+
+	void loadPrefs();
+	void savePrefs() const;
+
+	// Appele quand l'utilisateur change de langue (textes du menu X-Plane)
+	std::function<void()> onLanguageChanged;
+
+protected:
+	void buildInterface() override;
+
+private:
+	void drawToolbar();
+	void drawChannelPanel();
+	void drawListTools();
+	void drawCatalog();
+	void drawPlots();
+	void drawHoverTooltip();
+	void exportCsv();
+	void setStatus(const std::string& s, bool error = false);
+
+	// Listes de canaux : Output/XPlotter/lists/<nom>.xpl (meme format que les prefs)
+	void writeChannels(std::ostream& f) const;
+	bool readChannelLine(const std::string& key, std::istream& is);
+	bool saveList(const std::string& name);
+	bool loadList(const std::string& name, bool append);
+	void refreshListFiles();
+
+	Recorder&       mRec;
+	DatarefCatalog& mCatalog;
+
+	bool  mFollow = true;
+	float mWindowSec = 60.0f;
+	bool  mExcelFr = false;
+	bool  mShowCatalog = false;
+	int   mArrayIndex = 0;
+	char  mAddBuf[256] = { 0 };
+	ImGuiTextFilter mCatalogFilter;
+	char  mListName[64] = { 0 };
+	bool  mListAppend = false;
+	std::vector<std::string> mListFiles;
+	int   mLastLoaded = -1;   // canal cible de la ligne "color" qui suit "chan"
+
+	bool  mHovered = false;
+	float mHoverT = 0.0f;
+
+	float mTime = 0.0f;
+	float mRetryTime = 0.0f;
+	std::string mStatus;
+	bool  mStatusError = false;
+	float mStatusTime = -100.0f;
+
+	// buffers temporaires de trace (decimation)
+	std::vector<float> mXs, mYs;
+};
+
+} // namespace xplotter
+
+#endif // XPLOTTER_PLOTWINDOW_H

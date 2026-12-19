@@ -1,0 +1,83 @@
+# Compilation de XPlotter pour Windows, Linux et macOS, et creation du zip
+# de distribution (les trois versions dans le meme dossier XPlotter/).
+#
+# Lancement : onglet Actions du depot GitHub > "XPlotter" > Run workflow,
+# ou automatiquement en poussant un tag xplotter-v* (ex. xplotter-v1.0.0).
+# Resultat : artefact "XPlotter_v<version>" en bas de la page du run.
+
+name: XPlotter
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ 'xplotter-v*' ]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, plat: win_x64 }
+          - { os: ubuntu-22.04, plat: lin_x64 }   # glibc 2.34 minimum (Ubuntu 22.04, Debian 12...)
+          - { os: macos-latest, plat: mac_x64 }   # binaire universel arm64 + x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenGL headers (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl-dev
+      - name: Configure
+        run: cmake -S XPlotter -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Check (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          lipo -info build/XPlotter/mac_x64/XPlotter.xpl
+          codesign -v build/XPlotter/mac_x64/XPlotter.xpl
+      - name: Check (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          file build/XPlotter/lin_x64/XPlotter.xpl
+          objdump -T build/XPlotter/lin_x64/XPlotter.xpl | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xpl-${{ matrix.plat }}
+          path: build/XPlotter/${{ matrix.plat }}/XPlotter.xpl
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: bin
+      - name: Assemble
+        id: pkg
+        run: |
+          set -e
+          VERSION=$(sed -n 's/^#define[[:space:]]*XPLOTTER_VERSION[[:space:]]*"\(.*\)".*/\1/p' XPlotter/XPlotterAPI.h)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p pkg/XPlotter
+          for p in win_x64 lin_x64 mac_x64; do
+            mkdir -p pkg/XPlotter/$p
+            cp bin/xpl-$p/XPlotter.xpl pkg/XPlotter/$p/
+          done
+          chmod +x pkg/XPlotter/lin_x64/XPlotter.xpl pkg/XPlotter/mac_x64/XPlotter.xpl
+          sed "s/{VERSION}/$VERSION/" XPlotter/README.txt > pkg/XPlotter/README.txt
+          {
+            printf 'XPlotter %s\r\n%s\r\n' "$VERSION" "=============================================================================="
+            cat LICENSE; printf '\r\n'
+            printf 'Dear ImGui (https://github.com/ocornut/imgui)\r\n%s\r\n' "=============================================================================="
+            cat third_party/imgui/LICENSE.txt; printf '\r\n'
+            printf 'ImPlot (https://github.com/epezent/implot)\r\n%s\r\n' "=============================================================================="
+            cat third_party/implot/LICENSE
+          } | sed 's/\r*$/\r/' > pkg/XPlotter/LICENSES.txt
+          find pkg -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XPlotter_v${{ steps.pkg.outputs.version }}
+          path: pkg
