@@ -21,10 +21,13 @@ jobs:
         include:
           - { os: windows-2022, plat: win_x64 }
           - { os: ubuntu-22.04, plat: lin_x64 }   # glibc 2.35 : Ubuntu 22.04 et plus recent
-          - { os: macos-14,     plat: mac_x64 }   # binaire universel arm64 + x86_64
+          - { os: macos-latest, plat: mac_x64 }   # binaire universel arm64 + x86_64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: OpenGL headers (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl-dev
       - name: Configure
         run: cmake -S XPlotter -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
