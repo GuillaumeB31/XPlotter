@@ -8,6 +8,7 @@ fenêtre ImGui d'X-Plane : jusqu'à 8 graphes analogiques plus un panneau logiqu
 enregistrement continu, export CSV, listes de canaux, interface anglais / français.
 
 Manuels utilisateur : [`docs/`](docs/) (français et anglais).
+Feuille de route / roadmap : [`ROADMAP.md`](ROADMAP.md).
 
 ## Compiler
 
