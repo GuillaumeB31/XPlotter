@@ -20,8 +20,9 @@
 // Version de XPlotter (affichee dans le Plugin Admin d'X-Plane)
 #define XPLOTTER_VERSION "1.0.0"
 
-// Message XPLMSendMessageToPlugin : inParam = const char* nom du dataref
-// (eventuellement suffixe par "[i]" pour un element de tableau).
+// Message XPLMSendMessageToPlugin : inParam = const char* nom du dataref,
+// eventuellement suffixe par "[i]" (un element de tableau), "[a-b]" (elements
+// a a b) ou "[*]" (tous les elements, 64 au plus) : voir Recorder::expandSpec.
 // Les messages < 0x00FFFFFF sont reserves a X-Plane ; une commande definie
 // par un plugin n'a pas le bit de poids fort (convention du SDK).
 #define XPLOTTER_MSG_ADD_CHANNEL 0x58504C01  /* 'XPL' 01 */

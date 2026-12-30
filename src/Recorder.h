@@ -46,6 +46,20 @@ public:
 	// ou -1 (message dans error). Un canal deja present n'est pas duplique.
 	int  addChannel(const std::string& spec, std::string* error = nullptr);
 	void removeChannel(int i);
+	// Supprime tous les elements "name[i]" d'un meme tableau ; retourne le nombre
+	int  removeArrayChannels(const std::string& name);
+
+	// Plages d'elements de tableau : "nom[a-b]" (a a b inclus) ou "nom[*]"
+	// (tous les elements) sont developpes en "nom[a]", "nom[a+1]"...
+	// Toute autre forme est renvoyee telle quelle. Au plus kMaxExpand
+	// elements ; au-dela la liste est tronquee et error explique pourquoi.
+	// Retourne false (error renseigne) si la plage est inutilisable.
+	static constexpr int kMaxExpand = 64;
+	static bool expandSpec(const std::string& spec, std::vector<std::string>& out, std::string* error = nullptr);
+
+	// Nombre d'elements d'un dataref tableau (0 si pas un tableau)
+	static int arraySize(XPLMDataRef ref, XPLMDataTypeID types);
+	static bool isArrayType(XPLMDataTypeID types);
 	void removeAllChannels();
 	void clearData();
 

@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
@@ -129,9 +130,55 @@ void PlotWindow::setStatus(const std::string& s, bool error)
 	mStatusTime = mTime;
 }
 
-void PlotWindow::addChannel(const std::string& spec)
+void PlotWindow::addChannel(const std::string& rawSpec)
 {
+	std::vector<std::string> specs;
 	std::string err;
+	if (!Recorder::expandSpec(rawSpec, specs, &err)) {
+		setStatus(err, true);
+		return;
+	}
+	if (specs.size() > 1 || !err.empty()) {
+		// Plage d'elements : premier graphe analogique encore vide, sinon le 1
+		bool used[Recorder::kMaxPanels] = {};
+		for (int i = 0; i < mRec.channelCount(); ++i) {
+			const Channel& c = mRec.channel(i);
+			if (!c.digital && c.panel >= 0 && c.panel < Recorder::kMaxPanels)
+				used[c.panel] = true;
+		}
+		int panel = 0;
+		for (int p = 0; p < Recorder::kMaxPanels; ++p)
+			if (!used[p]) {
+				panel = p;
+				break;
+			}
+		int added = 0;
+		std::string notFound;
+		for (const std::string& s : specs) {
+			const int before = mRec.channelCount();
+			std::string e;
+			const int idx = mRec.addChannel(s, &e);
+			if (idx >= 0 && mRec.channelCount() > before) {
+				mRec.channel(idx).panel = panel;
+				++added;
+			}
+			if (!e.empty() && notFound.empty())
+				notFound = e;
+		}
+		char buf[256];
+		std::snprintf(buf, sizeof(buf), tr("Added %d element(s): %s", "%d element(s) ajoute(s) : %s"), added,
+		              specs.empty() ? rawSpec.c_str()
+		              : (specs.front() + (specs.size() > 1 ? " ... " + specs.back() : std::string())).c_str());
+		std::string msg = buf;
+		if (!err.empty())
+			msg += " - " + err;
+		else if (!notFound.empty())
+			msg += " - " + notFound;
+		setStatus(msg, !err.empty() || !notFound.empty());
+		savePrefs();
+		return;
+	}
+	const std::string& spec = specs.front();
 	const int before = mRec.channelCount();
 	const int idx = mRec.addChannel(spec, &err);
 	if (idx < 0)
@@ -258,8 +305,17 @@ void PlotWindow::drawChannelPanel()
 {
 	// Ajout manuel
 	ImGui::SetNextItemWidth(-ImGui::CalcTextSize(tr("Add", "Ajouter")).x - 2.0f * ImGui::GetStyle().FramePadding.x - ImGui::GetStyle().ItemSpacing.x);
-	const bool enter = ImGui::InputTextWithHint("##add", tr("dataref or dataref[i]", "dataref ou dataref[i]"), mAddBuf, sizeof(mAddBuf),
+	const bool enter = ImGui::InputTextWithHint("##add", tr("dataref, dataref[i], [a-b] or [*]", "dataref, dataref[i], [a-b] ou [*]"), mAddBuf, sizeof(mAddBuf),
 	                                            ImGuiInputTextFlags_EnterReturnsTrue);
+	if (ImGui::IsItemHovered() && !ImGui::IsItemActive())
+		ImGui::SetTooltip("%s", tr("name       : simple dataref\n"
+		                           "name[3]    : element 3 of an array\n"
+		                           "name[0-7]  : elements 0 to 7 (same graph)\n"
+		                           "name[*]    : every element of the array",
+		                           "nom        : dataref simple\n"
+		                           "nom[3]     : element 3 d'un tableau\n"
+		                           "nom[0-7]   : elements 0 a 7 (meme graphe)\n"
+		                           "nom[*]     : tous les elements du tableau"));
 	ImGui::SameLine();
 	if ((ImGui::Button(tr("Add###add", "Ajouter###add")) || enter) && mAddBuf[0]) {
 		addChannel(mAddBuf);
@@ -277,6 +333,7 @@ void PlotWindow::drawChannelPanel()
 		                             "Aucun canal.\nSaisissez un dataref, parcourez la liste ou chargez une liste."));
 
 	int removeIdx = -1;
+	std::string removeArray;
 	const float tableH = mShowCatalog ? ImGui::GetContentRegionAvail().y * 0.45f : 0.0f;
 	if (mRec.channelCount() > 0 &&
 	    ImGui::BeginTable("##channels", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
@@ -311,6 +368,8 @@ void PlotWindow::drawChannelPanel()
 			if (ImGui::BeginPopupContextItem("##ctx")) {
 				if (ImGui::MenuItem(tr("Remove", "Supprimer")))
 					removeIdx = i;
+				if (c.index >= 0 && ImGui::MenuItem(tr("Remove all elements of this array", "Supprimer tous les elements de ce tableau")))
+					removeArray = c.name;
 				if (ImGui::MenuItem(tr("Copy name", "Copier le nom")))
 					ImGui::SetClipboardText(c.spec.c_str());
 				ImGui::EndPopup();
@@ -347,6 +406,10 @@ void PlotWindow::drawChannelPanel()
 	if (removeIdx >= 0) {
 		mRec.removeChannel(removeIdx);
 		savePrefs();
+	} else if (!removeArray.empty()) {
+		const int n = mRec.removeArrayChannels(removeArray);
+		setStatus(std::string(tr("Removed: ", "Supprime : ")) + std::to_string(n) + " x " + removeArray + "[]");
+		savePrefs();
 	}
 
 	if (mShowCatalog)
@@ -375,12 +438,14 @@ void PlotWindow::drawCatalog()
 			continue;
 		rows.push_back(i);
 	}
-	ImGui::TextColored(kColDim, tr("%d / %d (double-click to plot)", "%d / %d (double-clic pour tracer)"), (int)rows.size(), (int)entries.size());
+	ImGui::TextColored(kColDim, tr("%d / %d (double-click to plot, right-click an array for more)",
+	                               "%d / %d (double-clic pour tracer, clic droit sur un tableau pour plus)"),
+	                   (int)rows.size(), (int)entries.size());
 
 	if (ImGui::BeginTable("##catalog", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
 	                      ImGuiTableFlags_SizingFixedFit)) {
 		ImGui::TableSetupColumn(tr("Name", "Nom"), ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 50.0f);
+		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 80.0f);
 		ImGuiListClipper clipper;
 		clipper.Begin((int)rows.size());
 		while (clipper.Step()) {
@@ -391,14 +456,61 @@ void PlotWindow::drawCatalog()
 				ImGui::PushID(rows[r]);
 				ImGui::Selectable(e.name.c_str(), false,
 				                  ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
-				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-					const bool isArray = (e.type & (xplmType_FloatArray | xplmType_IntArray | xplmType_Data)) &&
-					                     !(e.type & (xplmType_Float | xplmType_Int | xplmType_Double));
+				const bool isArray = Recorder::isArrayType(e.type);
+				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
 					addChannel(isArray ? e.name + "[" + std::to_string(mArrayIndex) + "]" : e.name);
+				const int n = isArray ? Recorder::arraySize(e.ref, e.type) : 0;
+				if (isArray && ImGui::BeginPopupContextItem("##arr")) {
+					if (ImGui::IsWindowAppearing()) {
+						mRangeFrom = 0;
+						mRangeTo = std::max(0, std::min(n, Recorder::kMaxExpand) - 1);
+					}
+					ImGui::TextColored(kColDim, "%s  (%d %s)", e.name.c_str(), n, tr("elements", "elements"));
+					ImGui::Separator();
+					char label[96];
+					std::snprintf(label, sizeof(label), tr("Plot element [%d]", "Tracer l'element [%d]"), mArrayIndex);
+					if (ImGui::MenuItem(label, nullptr, false, mArrayIndex < n))
+						addChannel(e.name + "[" + std::to_string(mArrayIndex) + "]");
+					std::snprintf(label, sizeof(label), tr("Plot all elements (%d)", "Tracer tous les elements (%d)"), n);
+					if (ImGui::MenuItem(label, nullptr, false, n > 0))
+						addChannel(e.name + "[*]");
+					if (n > Recorder::kMaxExpand && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+						ImGui::SetTooltip(tr("Limited to the first %d elements", "Limite aux %d premiers elements"), Recorder::kMaxExpand);
+					ImGui::Separator();
+					ImGui::TextUnformatted(tr("Elements from", "Elements de"));
+					ImGui::SameLine();
+					ImGui::SetNextItemWidth(80.0f);
+					ImGui::InputInt("##from", &mRangeFrom);
+					ImGui::SameLine();
+					ImGui::TextUnformatted(tr("to", "a"));
+					ImGui::SameLine();
+					ImGui::SetNextItemWidth(80.0f);
+					ImGui::InputInt("##to", &mRangeTo);
+					mRangeFrom = std::clamp(mRangeFrom, 0, std::max(0, n - 1));
+					mRangeTo = std::clamp(mRangeTo, 0, std::max(0, n - 1));
+					ImGui::SameLine();
+					ImGui::BeginDisabled(n <= 0);
+					if (ImGui::Button(tr("Plot###rng", "Tracer###rng"))) {
+						addChannel(e.name + "[" + std::to_string(mRangeFrom) + "-" + std::to_string(mRangeTo) + "]");
+						ImGui::CloseCurrentPopup();
+					}
+					ImGui::EndDisabled();
+					ImGui::EndPopup();
 				}
 				ImGui::PopID();
 				ImGui::TableSetColumnIndex(1);
-				ImGui::TextColored(kColDim, "%s", DatarefCatalog::typeLabel(e.type));
+				if (isArray) {
+					char t[32];
+					const char* base = DatarefCatalog::typeLabel(e.type);
+					const size_t bl = std::strlen(base);
+					// "float[]" -> "float[12]"
+					std::snprintf(t, sizeof(t), "%.*s%d]", (int)(bl > 0 ? bl - 1 : 0), base, n);
+					if (e.type & xplmType_Data)
+						std::snprintf(t, sizeof(t), "data[%d]", n);
+					ImGui::TextColored(kColDim, "%s", t);
+				} else {
+					ImGui::TextColored(kColDim, "%s", DatarefCatalog::typeLabel(e.type));
+				}
 			}
 		}
 		ImGui::EndTable();

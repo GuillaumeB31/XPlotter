@@ -1,6 +1,7 @@
 #include "Recorder.h"
 #include "Lang.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -143,6 +144,112 @@ void Recorder::removeChannel(int i)
 {
 	if (i >= 0 && i < (int)mChannels.size())
 		mChannels.erase(mChannels.begin() + i);
+}
+
+int Recorder::removeArrayChannels(const std::string& name)
+{
+	const size_t before = mChannels.size();
+	mChannels.erase(std::remove_if(mChannels.begin(), mChannels.end(),
+	                               [&](const Channel& c) { return c.index >= 0 && c.name == name; }),
+	                mChannels.end());
+	return (int)(before - mChannels.size());
+}
+
+bool Recorder::isArrayType(XPLMDataTypeID t)
+{
+	return (t & (xplmType_FloatArray | xplmType_IntArray | xplmType_Data)) &&
+	       !(t & (xplmType_Float | xplmType_Int | xplmType_Double));
+}
+
+int Recorder::arraySize(XPLMDataRef ref, XPLMDataTypeID t)
+{
+	if (!ref)
+		return 0;
+	if (t & xplmType_FloatArray)
+		return std::max(0, XPLMGetDatavf(ref, nullptr, 0, 0));
+	if (t & xplmType_IntArray)
+		return std::max(0, XPLMGetDatavi(ref, nullptr, 0, 0));
+	if (t & xplmType_Data)
+		return std::max(0, XPLMGetDatab(ref, nullptr, 0, 0));
+	return 0;
+}
+
+bool Recorder::expandSpec(const std::string& rawSpec, std::vector<std::string>& out, std::string* error)
+{
+	out.clear();
+	const std::string spec = trim(rawSpec);
+	const size_t open = spec.rfind('[');
+	if (open == std::string::npos || open == 0 || spec.back() != ']') {
+		out.push_back(spec);
+		return true;
+	}
+	const std::string name = trim(spec.substr(0, open));
+	const std::string in = trim(spec.substr(open + 1, spec.size() - open - 2));
+
+	auto toInt = [](const std::string& s, int& v) {
+		const std::string t = trim(s);
+		if (t.empty() || t.find_first_not_of("0123456789") != std::string::npos || t.size() > 9)
+			return false;
+		v = std::atoi(t.c_str());
+		return true;
+	};
+
+	int first = 0, last = -1;   // last = -1 : jusqu'a la fin du tableau
+	const size_t dash = in.find('-');
+	if (in == "*") {
+		// tous
+	} else if (dash != std::string::npos) {
+		const std::string a = in.substr(0, dash), b = in.substr(dash + 1);
+		if (!toInt(a, first) || (!trim(b).empty() && !toInt(b, last))) {
+			if (error)
+				*error = std::string(tr("Invalid index range: ", "Plage d'indices invalide : ")) + spec;
+			return false;
+		}
+		if (last >= 0 && last < first)
+			std::swap(first, last);
+	} else {
+		out.push_back(spec);   // "nom[i]" ou autre : pas une plage
+		return true;
+	}
+
+	// Borne haute : taille reelle du tableau si le dataref est connu
+	const XPLMDataRef ref = XPLMFindDataRef(name.c_str());
+	const XPLMDataTypeID types = ref ? XPLMGetDataRefTypes(ref) : 0;
+	const int n = arraySize(ref, types);
+	if (last < 0) {
+		if (n <= 0) {
+			if (error)
+				*error = std::string(ref ? tr("Not an array (or empty): ", "Pas un tableau (ou tableau vide) : ")
+				                         : tr("Dataref not found: ", "Dataref introuvable : ")) + name;
+			return false;
+		}
+		last = n - 1;
+	} else if (n > 0 && last >= n) {
+		last = n - 1;
+	}
+	if (ref && !isArrayType(types)) {
+		if (error)
+			*error = std::string(tr("Not an array: ", "Pas un tableau : ")) + name;
+		return false;
+	}
+	if (first > last) {
+		if (error)
+			*error = std::string(tr("Index out of range: ", "Indice hors limites : ")) + spec;
+		return false;
+	}
+	if (last - first + 1 > kMaxExpand) {
+		if (error) {
+			char buf[160];
+			std::snprintf(buf, sizeof(buf), tr("%d elements requested, limited to %d (indexes %d-%d)",
+			                                   "%d elements demandes, limite a %d (indices %d-%d)"),
+			              last - first + 1, kMaxExpand, first, first + kMaxExpand - 1);
+			*error = buf;
+		}
+		last = first + kMaxExpand - 1;
+	}
+	for (int i = first; i <= last; ++i)
+		out.push_back(name + "[" + std::to_string(i) + "]");
+	return true;
 }
 
 void Recorder::removeAllChannels()

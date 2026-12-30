@@ -16,6 +16,7 @@ namespace xplotter {
 
 struct CatalogEntry {
 	std::string    name;
+	XPLMDataRef    ref = nullptr;
 	XPLMDataTypeID type = 0;
 	bool           writable = false;
 };

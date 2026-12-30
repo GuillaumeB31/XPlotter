@@ -28,6 +28,7 @@ void DatarefCatalog::refreshIfNeeded()
 			continue;
 		CatalogEntry e;
 		e.name = info.name;
+		e.ref = r;
 		e.type = info.type;
 		e.writable = info.writable != 0;
 		mEntries.push_back(std::move(e));

@@ -18,7 +18,9 @@ class PlotWindow : public xpgui::ImGuiXPWindow {
 public:
 	PlotWindow(Recorder& recorder, DatarefCatalog& catalog);
 
-	// Ajout depuis l'exterieur (message d'un autre plugin, preferences...)
+	// Ajout depuis l'interface ou l'exterieur (message d'un autre plugin).
+	// Accepte "nom", "nom[i]", et les plages "nom[a-b]" / "nom[*]" : les
+	// elements d'une plage sont regroupes dans un graphe libre.
 	void addChannel(const std::string& spec);
 
 	void loadPrefs();
@@ -55,6 +57,8 @@ private:
 	bool  mExcelFr = false;
 	bool  mShowCatalog = false;
 	int   mArrayIndex = 0;
+	int   mRangeFrom = 0;    // plage d'indices (menu contextuel des tableaux)
+	int   mRangeTo = 0;
 	char  mAddBuf[256] = { 0 };
 	ImGuiTextFilter mCatalogFilter;
 	char  mListName[64] = { 0 };

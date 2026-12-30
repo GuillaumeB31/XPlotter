@@ -77,7 +77,9 @@ if (p != XPLM_NO_PLUGIN_ID)
     XPLMSendMessageToPlugin(p, XPLOTTER_MSG_ADD_CHANNEL, (void*)"sim/cockpit2/gauges/indicators/airspeed_kts_pilot");
 ```
 
-Ajouter `[i]` au nom pour un élément de tableau. XPlotter ajoute le canal et s'affiche.
+Pour un tableau : `nom[i]` (un élément), `nom[a-b]` (éléments a à b) ou `nom[*]`
+(tous les éléments, 64 au plus). Les éléments d'une plage sont regroupés dans un
+graphe libre. XPlotter ajoute le(s) canal(aux) et s'affiche.
 
 ---
 
