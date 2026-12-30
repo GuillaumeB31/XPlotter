@@ -6,7 +6,7 @@ l'ordre, le contenu et la forme de chaque point peuvent évoluer.
 
 ## Idées
 
-### 1. Indicateur de tendance sur les courbes
+### 1. Indicateur de tendance sur les courbes — *fait (prochaine version)*
 
 Voir d'un coup d'œil si une valeur monte, descend ou reste stable.
 
@@ -44,7 +44,7 @@ Ouvrez une *issue* sur le dépôt GitHub en décrivant le besoin et, si possible
 
 Planned improvements for upcoming XPlotter versions. Nothing is set in stone.
 
-1. **Trend indicator on curves** — ↑ / ↓ / → arrow next to each channel, slope (units/s)
+1. **Trend indicator on curves** *(done, next release)* — ↑ / ↓ / → arrow next to each channel, slope (units/s)
    in the hover tooltip, adjustable "stable" threshold, computed over a sliding window.
 2. **Calculation tools on datarefs** — virtual channels built from other channels:
    arithmetic between channels, constants (offset, scale, unit conversion), functions

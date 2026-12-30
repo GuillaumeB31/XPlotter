@@ -31,6 +31,67 @@ std::string shortName(const std::string& spec)
 	return p == std::string::npos ? spec : spec.substr(p + 1);
 }
 
+// Pente (unite/s) par moindres carres sur les echantillons de ]t(kEnd)-win, t(kEnd)].
+// sigma : ecart-type de la pente estimee (bruit autour de la droite), pour
+// distinguer une vraie tendance du bruit.
+bool regressionSlope(const Recorder& r, const Channel& c, int kEnd, float win, float& slope, float* sigma = nullptr)
+{
+	if (kEnd < 0 || kEnd >= r.size())
+		return false;
+	const float tEnd = r.time(kEnd);
+	double n = 0, st = 0, sv = 0, stt = 0, stv = 0, svv = 0;
+	double v0 = 0.0;
+	bool first = true;
+	for (int k = kEnd; k >= 0; --k) {
+		const float t = r.time(k);
+		if (tEnd - t > win)
+			break;
+		const float raw = r.value(c, k);
+		if (std::isnan(raw))
+			continue;
+		if (first) {
+			v0 = raw;   // valeurs centrees : precision pour les grandes valeurs
+			first = false;
+		}
+		const double x = (double)t - tEnd, v = (double)raw - v0;
+		n += 1.0;
+		st += x;
+		sv += v;
+		stt += x * x;
+		stv += x * v;
+		svv += v * v;
+	}
+	if (n < 3.0)
+		return false;
+	const double sxx = stt - st * st / n;
+	if (sxx <= 1e-12)
+		return false;
+	const double sxv = stv - st * sv / n;
+	const double svvc = svv - sv * sv / n;
+	const double b = sxv / sxx;
+	slope = (float)b;
+	if (sigma) {
+		const double ssr = std::max(0.0, svvc - b * sxv);
+		*sigma = (float)std::sqrt(ssr / (n - 2.0) / sxx);
+	}
+	return std::isfinite(slope);
+}
+
+// Fleche de tendance centree sur p, inclinee de angle (radians, > 0 = vers le haut)
+void drawTrendArrow(ImDrawList* dl, ImVec2 p, float size, float angle, ImU32 col, float thick = 2.0f)
+{
+	const float dx = std::cos(angle), dy = -std::sin(angle);
+	const float h = size * 0.5f;
+	const ImVec2 a(p.x - dx * h, p.y - dy * h);
+	const ImVec2 b(p.x + dx * h, p.y + dy * h);
+	const float head = size * 0.42f;
+	const ImVec2 base(b.x - dx * head, b.y - dy * head);
+	const ImVec2 l(base.x - dy * head * 0.6f, base.y + dx * head * 0.6f);
+	const ImVec2 rr(base.x + dy * head * 0.6f, base.y - dx * head * 0.6f);
+	dl->AddLine(a, base, col, thick);
+	dl->AddTriangleFilled(b, l, rr, col);
+}
+
 // Extrait les echantillons [k0, k1) d'un canal, decimes en min/max par
 // paquet pour ne pas depasser ~maxPts points (les pics restent visibles).
 void buildSeries(const Recorder& r, const Channel& c, int k0, int k1, int maxPts,
@@ -203,10 +264,11 @@ void PlotWindow::buildInterface()
 			mRec.retryResolve();
 	}
 
+	updateTrends();
 	drawToolbar();
 	ImGui::Separator();
 
-	ImGui::BeginChild("##left", ImVec2(330.0f, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX);
+	ImGui::BeginChild("##left", ImVec2(360.0f, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX);
 	drawChannelPanel();
 	ImGui::EndChild();
 	ImGui::SameLine();
@@ -264,6 +326,9 @@ void PlotWindow::drawToolbar()
 	}
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("%s", tr("Sampling period (simulator time)", "Periode d'echantillonnage (temps simulateur)"));
+
+	ImGui::SameLine();
+	drawTrendSettings();
 
 	ImGui::SameLine();
 	if (ImGui::Button("Export CSV"))
@@ -336,11 +401,12 @@ void PlotWindow::drawChannelPanel()
 	std::string removeArray;
 	const float tableH = mShowCatalog ? ImGui::GetContentRegionAvail().y * 0.45f : 0.0f;
 	if (mRec.channelCount() > 0 &&
-	    ImGui::BeginTable("##channels", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
+	    ImGui::BeginTable("##channels", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
 	                      ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerV, ImVec2(0.0f, tableH))) {
 		ImGui::TableSetupScrollFreeze(0, 1);
 		ImGui::TableSetupColumn(tr("Channel", "Canal"), ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn(tr("Value", "Valeur"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
+		ImGui::TableSetupColumn(tr("Tr.", "Tend."), ImGuiTableColumnFlags_WidthFixed, 30.0f);
 		ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthFixed, 48.0f);
 		ImGui::TableSetupColumn(tr("Bool", "Log."), ImGuiTableColumnFlags_WidthFixed, 26.0f);
 		ImGui::TableHeadersRow();
@@ -387,6 +453,21 @@ void PlotWindow::drawChannelPanel()
 			ImGui::PopFont();
 
 			ImGui::TableSetColumnIndex(2);
+			if (!c.digital && i < (int)mTrends.size() && mTrends[i].valid) {
+				const Trend& tr_ = mTrends[i];
+				const float sz = ImGui::GetTextLineHeight();
+				const ImVec2 p = ImGui::GetCursorScreenPos();
+				ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, sz));
+				const ImU32 col = tr_.angle == 0.0f ? ImGui::GetColorU32(kColDim) : ImGui::GetColorU32(ImGuiCol_Text);
+				drawTrendArrow(ImGui::GetWindowDrawList(), ImVec2(p.x + 15.0f, p.y + sz * 0.5f), sz * 0.95f, tr_.angle, col);
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip(tr("%+.4g /s over the last %.3g s\n%s", "%+.4g /s sur les %.3g dernieres s\n%s"),
+					                  (double)tr_.slope, (double)mTrendWinSec,
+					                  tr_.angle == 0.0f ? tr("stable", "stable")
+					                  : tr_.angle > 0.0f ? tr("rising", "en hausse") : tr("falling", "en baisse"));
+			}
+
+			ImGui::TableSetColumnIndex(3);
 			if (!c.digital) {
 				ImGui::SetNextItemWidth(-1.0f);
 				static const char* panels[Recorder::kMaxPanels] = { "1", "2", "3", "4", "5", "6", "7", "8" };
@@ -394,7 +475,7 @@ void PlotWindow::drawChannelPanel()
 					savePrefs();
 			}
 
-			ImGui::TableSetColumnIndex(3);
+			ImGui::TableSetColumnIndex(4);
 			if (ImGui::Checkbox("##dig", &c.digital))
 				savePrefs();
 			if (ImGui::IsItemHovered())
@@ -611,6 +692,7 @@ void PlotWindow::drawPlots()
 				ImPlot::PlotStairs(c.spec.c_str(), mXs.data(), mYs.data(), (int)mXs.size());
 			}
 		} else {
+			std::vector<int> trendIdx;
 			for (int i = 0; i < mRec.channelCount(); ++i) {
 				const Channel& c = mRec.channel(i);
 				if (!c.visible || c.digital || c.panel != panels[row])
@@ -619,6 +701,29 @@ void PlotWindow::drawPlots()
 				const std::string label = shortName(c.spec) + "##" + c.spec;
 				ImPlot::SetNextLineStyle(ImVec4(c.color[0], c.color[1], c.color[2], 1.0f), 1.5f);
 				ImPlot::PlotLine(label.c_str(), mXs.data(), mYs.data(), (int)mXs.size());
+				trendIdx.push_back(i);
+			}
+			// Fleches de tendance au bout des courbes (si le dernier echantillon est visible)
+			if (mTrendOnPlots && mRec.size() > 0 && tLast >= lim.X.Min && tLast <= lim.X.Max + 1e-3) {
+				ImDrawList* dl = ImPlot::GetPlotDrawList();
+				const ImVec2 pPos = ImPlot::GetPlotPos(), pSize = ImPlot::GetPlotSize();
+				const float sz = ImGui::GetTextLineHeight() * 1.1f;
+				ImPlot::PushPlotClipRect();
+				for (int i : trendIdx) {
+					if (i >= (int)mTrends.size() || !mTrends[i].valid)
+						continue;
+					const Channel& c = mRec.channel(i);
+					const float v = mRec.value(c, mRec.size() - 1);
+					if (std::isnan(v))
+						continue;
+					ImVec2 p = ImPlot::PlotToPixels(tLast, v);
+					p.x = std::min(p.x, pPos.x + pSize.x - sz * 0.7f) - sz * 0.2f;
+					p.y = std::clamp(p.y, pPos.y + sz * 0.6f, pPos.y + pSize.y - sz * 0.6f);
+					dl->AddCircleFilled(p, sz * 0.62f, IM_COL32(0, 0, 0, 160));
+					drawTrendArrow(dl, p, sz, mTrends[i].angle,
+					               ImGui::ColorConvertFloat4ToU32(ImVec4(c.color[0], c.color[1], c.color[2], 1.0f)), 2.0f);
+				}
+				ImPlot::PopPlotClipRect();
 			}
 		}
 
@@ -648,6 +753,95 @@ void PlotWindow::drawPlots()
 		drawHoverTooltip();
 }
 
+void PlotWindow::updateTrends()
+{
+	const int n = mRec.channelCount();
+	if ((int)mTrends.size() != n) {
+		mTrends.assign(n, Trend());
+		mRangeTime = -100.0f;
+	}
+	const int last = mRec.size() - 1;
+	// Amplitudes sur la duree affichee : couteux, recalcule 4 fois par seconde
+	if (mTime - mRangeTime > 0.25f && last >= 0) {
+		mRangeTime = mTime;
+		const int k0 = mRec.lowerBound(mRec.lastTime() - mWindowSec);
+		for (int i = 0; i < n; ++i) {
+			const Channel& c = mRec.channel(i);
+			float lo = 0.0f, hi = 0.0f;
+			bool any = false;
+			if (!c.digital && c.visible) {
+				for (int k = k0; k <= last; ++k) {
+					const float v = mRec.value(c, k);
+					if (std::isnan(v))
+						continue;
+					if (!any) { lo = hi = v; any = true; }
+					lo = std::min(lo, v);
+					hi = std::max(hi, v);
+				}
+			}
+			mTrends[i].range = any ? hi - lo : 0.0f;
+		}
+	}
+	for (int i = 0; i < n; ++i) {
+		Trend& t = mTrends[i];
+		const Channel& c = mRec.channel(i);
+		float sigma = 0.0f;
+		t.valid = !c.digital && regressionSlope(mRec, c, last, mTrendWinSec, t.slope, &sigma);
+		if (!t.valid)
+			continue;
+		// Stable si la pente n'est pas significative face au bruit (|pente| < 2.5 sigma),
+		// ou si la variation sur la fenetre est faible devant l'amplitude affichee
+		const float rel = t.range > 0.0f ? t.slope * mTrendWinSec / t.range : 0.0f;
+		if (std::fabs(t.slope) < 2.5f * sigma || std::fabs(rel) * 100.0f < mTrendTolPct || !std::isfinite(rel))
+			t.angle = 0.0f;
+		else   // 25 % de l'amplitude par fenetre => 45 deg ; plafonne a ~80 deg
+			t.angle = std::atan(std::clamp(rel / 0.25f, -6.0f, 6.0f));
+	}
+}
+
+void PlotWindow::drawTrendSettings()
+{
+	if (ImGui::Button(tr("Trend...###trend", "Tendance...###trend")))
+		ImGui::OpenPopup("##trendcfg");
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", tr("Trend arrows settings", "Reglages des fleches de tendance"));
+	if (!ImGui::BeginPopup("##trendcfg"))
+		return;
+	bool changed = false;
+	ImGui::TextUnformatted(tr("Trend arrows", "Fleches de tendance"));
+	ImGui::Separator();
+	static const float kWins[] = { 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 30.0f };
+	static const char* kWinLabels[] = { "0.5 s", "1 s", "2 s", "5 s", "10 s", "30 s" };
+	int cur = 1;
+	for (int i = 0; i < 6; ++i)
+		if (std::fabs(mTrendWinSec - kWins[i]) < 1e-3f)
+			cur = i;
+	ImGui::SetNextItemWidth(90.0f);
+	if (ImGui::Combo(tr("Computed over###tw", "Calculee sur###tw"), &cur, kWinLabels, 6)) {
+		mTrendWinSec = kWins[cur];
+		changed = true;
+	}
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", tr("Slope = linear regression over the last N seconds.\nLonger = smoother, but slower to react.",
+		                           "Pente = regression lineaire sur les N dernieres secondes.\nPlus long = plus lisse, mais plus lent a reagir."));
+	ImGui::SetNextItemWidth(90.0f);
+	ImGui::SliderFloat(tr("Stable below###tt", "Stable sous###tt"), &mTrendTolPct, 0.0f, 20.0f, "%.1f %%");
+	if (ImGui::IsItemDeactivatedAfterEdit())   // sauvegarde au relachement seulement
+		changed = true;
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", tr("Horizontal grey arrow when the change over the computation window\n"
+		                           "is below this share of the channel's amplitude on screen.",
+		                           "Fleche horizontale grise quand la variation sur la fenetre de calcul\n"
+		                           "est inferieure a cette part de l'amplitude du canal a l'ecran."));
+	if (ImGui::Checkbox(tr("Arrows at the end of curves###tp", "Fleches au bout des courbes###tp"), &mTrendOnPlots))
+		changed = true;
+	ImGui::TextColored(kColDim, "%s", tr("Arrow slope = how fast the value changes.",
+	                                     "Inclinaison de la fleche = vitesse de variation."));
+	ImGui::EndPopup();
+	if (changed)
+		savePrefs();
+}
+
 void PlotWindow::drawHoverTooltip()
 {
 	if (mRec.size() == 0)
@@ -673,8 +867,12 @@ void PlotWindow::drawHoverTooltip()
 			std::snprintf(val, sizeof(val), "%d", v != 0.0f ? 1 : 0);
 		else
 			std::snprintf(val, sizeof(val), "%.5g", (double)v);
-		ImGui::TextColored(ImVec4(c.color[0], c.color[1], c.color[2], 1.0f), "%-24s %s",
-		                   shortName(c.spec).c_str(), val);
+		char slope[32] = "";
+		float s = 0.0f;
+		if (!c.digital && !std::isnan(v) && regressionSlope(mRec, c, k, mTrendWinSec, s))
+			std::snprintf(slope, sizeof(slope), "%+.3g/s", (double)s);
+		ImGui::TextColored(ImVec4(c.color[0], c.color[1], c.color[2], 1.0f), "%-24s %-12s %s",
+		                   shortName(c.spec).c_str(), val, slope);
 	}
 	ImGui::PopFont();
 	ImGui::EndTooltip();
@@ -915,6 +1113,7 @@ void PlotWindow::savePrefs() const
 	f << "window " << mWindowSec << "\n";
 	f << "period " << mRec.periodMs << "\n";
 	f << "excelfr " << (mExcelFr ? 1 : 0) << "\n";
+	f << "trend " << mTrendWinSec << " " << mTrendTolPct << " " << (mTrendOnPlots ? 1 : 0) << "\n";
 	writeChannels(f);
 }
 
@@ -944,6 +1143,14 @@ void PlotWindow::loadPrefs()
 			int v = 0;
 			is >> v;
 			mExcelFr = v != 0;
+		} else if (key == "trend") {
+			float w = 1.0f, tol = 2.0f;
+			int onPlots = 1;
+			if (is >> w >> tol >> onPlots) {
+				mTrendWinSec = std::clamp(w, 0.1f, 60.0f);
+				mTrendTolPct = std::clamp(tol, 0.0f, 50.0f);
+				mTrendOnPlots = onPlots != 0;
+			}
 		} else {
 			readChannelLine(key, is);
 		}

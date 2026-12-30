@@ -39,6 +39,8 @@ private:
 	void drawCatalog();
 	void drawPlots();
 	void drawHoverTooltip();
+	void drawTrendSettings();
+	void updateTrends();
 	void exportCsv();
 	void setStatus(const std::string& s, bool error = false);
 
@@ -65,6 +67,21 @@ private:
 	bool  mListAppend = false;
 	std::vector<std::string> mListFiles;
 	int   mLastLoaded = -1;   // canal cible de la ligne "color" qui suit "chan"
+
+	// Tendance : pente (regression lineaire) sur les mTrendWinSec dernieres
+	// secondes. "Stable" si la variation sur cette fenetre est inferieure a
+	// mTrendTolPct % de l'amplitude du canal sur la duree affichee.
+	struct Trend {
+		bool  valid = false;
+		float slope = 0.0f;   // unite / s
+		float angle = 0.0f;   // radians, 0 = stable, > 0 = monte
+		float range = 0.0f;   // amplitude (max - min) sur la duree affichee
+	};
+	std::vector<Trend> mTrends;   // un par canal (meme indice)
+	float mTrendWinSec = 1.0f;
+	float mTrendTolPct = 2.0f;
+	bool  mTrendOnPlots = true;
+	float mRangeTime = -100.0f;   // dernier recalcul des amplitudes
 
 	bool  mHovered = false;
 	float mHoverT = 0.0f;
