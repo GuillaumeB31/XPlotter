@@ -3,16 +3,27 @@
 #
 # Lancement : onglet Actions du depot GitHub > "XPlotter" > Run workflow
 #   -> artefact "XPlotter_v<version>" en bas de la page du run ;
-# ou en publiant une release GitHub (tag v<version>, ex. v1.0.0)
+# ou en publiant une release GitHub (tag v<version> ou <version>, ex. v1.1.0)
 #   -> XPlotter_v<version>.zip est ajoute automatiquement a la release.
 #   Le tag doit correspondre a XPLOTTER_VERSION (src/XPlotterAPI.h).
+# Run workflow avec "release_tag" rempli : compile ce tag et ajoute le zip
+#   a la release existante (rattrapage si l'ajout automatique a echoue).
 
 name: XPlotter
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag d'une release existante a completer avec le zip (vide : simple compilation)"
+        required: false
+        default: ""
   release:
     types: [ published ]
+
+env:
+  # Tag de release vise : celui de la release publiee, ou celui saisi a la main
+  REL_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
 
 jobs:
   build:
@@ -26,6 +37,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REL_TAG || github.ref }}
       - name: OpenGL headers (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl-dev
@@ -56,6 +69,8 @@ jobs:
       contents: write   # ajout du zip a la release
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REL_TAG || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           path: bin
@@ -86,15 +101,15 @@ jobs:
           name: XPlotter_v${{ steps.pkg.outputs.version }}
           path: pkg
       - name: Attach to release
-        if: github.event_name == 'release'
+        if: env.REL_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ env.REL_TAG }}
           VERSION: ${{ steps.pkg.outputs.version }}
         run: |
           set -e
-          if [ "$TAG" != "v$VERSION" ]; then
-            echo "::error::Tag $TAG different de la version du code (v$VERSION, src/XPlotterAPI.h)"
+          if [ "$TAG" != "v$VERSION" ] && [ "$TAG" != "$VERSION" ]; then
+            echo "::error::Tag $TAG different de la version du code ($VERSION, src/XPlotterAPI.h)"
             exit 1
           fi
           (cd pkg && zip -qr "../XPlotter_v$VERSION.zip" XPlotter)
