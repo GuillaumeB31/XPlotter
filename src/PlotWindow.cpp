@@ -325,7 +325,7 @@ void PlotWindow::drawToolbar()
 	drawTrendSettings();
 
 	ImGui::SameLine();
-	if (ImGui::Button("Export CSV"))
+	if (ImGui::Button(tr("Export CSV###csv", "Exporter CSV###csv")))
 		exportCsv();
 	ImGui::SameLine();
 	ImGui::Checkbox("Excel FR", &mExcelFr);
@@ -416,8 +416,8 @@ void PlotWindow::drawChannelPanel()
 		ImGui::TableSetupScrollFreeze(0, 1);
 		ImGui::TableSetupColumn(tr("Channel", "Canal"), ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn(tr("Value", "Valeur"), ImGuiTableColumnFlags_WidthFixed, 70.0f);
-		ImGui::TableSetupColumn(tr("Tr.", "Tend."), ImGuiTableColumnFlags_WidthFixed, 30.0f);
-		ImGui::TableSetupColumn("Graph", ImGuiTableColumnFlags_WidthFixed, 48.0f);
+		ImGui::TableSetupColumn(tr("Trend", "Tend."), ImGuiTableColumnFlags_WidthFixed, 36.0f);
+		ImGui::TableSetupColumn(tr("Graph", "Graphe"), ImGuiTableColumnFlags_WidthFixed, 48.0f);
 		ImGui::TableSetupColumn(tr("Bool", "Log."), ImGuiTableColumnFlags_WidthFixed, 26.0f);
 		ImGui::TableHeadersRow();
 		for (int i = 0; i < mRec.channelCount(); ++i) {
@@ -1092,7 +1092,7 @@ void PlotWindow::drawListTools()
 {
 	if (ImGui::SmallButton(tr("Save list...###lsave", "Sauver la liste...###lsave"))) {
 		if (!mListName[0])
-			std::snprintf(mListName, sizeof(mListName), "%s", "list");
+			std::snprintf(mListName, sizeof(mListName), "%s", tr("list", "liste"));
 		ImGui::OpenPopup("##listsave");
 	}
 	ImGui::SameLine();
