@@ -18,7 +18,7 @@
 #define XPLOTTER_PLUGIN_SIG "nemov31.xplotter"
 
 // Version de XPlotter (affichee dans le Plugin Admin d'X-Plane)
-#define XPLOTTER_VERSION "1.0.0"
+#define XPLOTTER_VERSION "1.1.0"
 
 // Message XPLMSendMessageToPlugin : inParam = const char* nom du dataref,
 // eventuellement suffixe par "[i]" (un element de tableau), "[a-b]" (elements

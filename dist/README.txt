@@ -24,6 +24,15 @@ Use
   The EN / FR button in the toolbar switches the interface language.
   See the user manual for details.
 
+New in 1.1.0
+  - Arrays: "name[2-5]" or "name[*]" plots several elements at once; in the
+    dataref list, right-click an array to plot all elements or a range.
+  - Trend arrows: in the channel list and at the end of each curve, tilted
+    by how fast the value changes (settings: "Trend..." button).
+  - Computed channels ("Computed channel..." button, or "=formula"): operators,
+    functions, deriv(), integ(), lp() low-pass, avg() moving average.
+    Built-in help in the editor.
+
 Files written by XPlotter
   Output/preferences/XPlotter.prf   settings and channel list
   Output/XPlotter/*.csv             CSV exports
@@ -60,6 +69,17 @@ Utilisation
   ou une touche affectee a la commande "xplotter/toggle".
   Le bouton EN / FR de la barre d'outils change la langue de l'interface.
   Voir le manuel utilisateur pour le detail.
+
+Nouveautes 1.1.0
+  - Tableaux : "nom[2-5]" ou "nom[*]" trace plusieurs elements d'un coup ;
+    dans la liste des datarefs, clic droit sur un tableau pour tracer tous
+    les elements ou une plage.
+  - Fleches de tendance : dans la liste des canaux et au bout de chaque
+    courbe, inclinees selon la vitesse de variation (reglages : bouton
+    "Tendance...").
+  - Canaux calcules (bouton "Canal calcule...", ou "=formule") : operateurs,
+    fonctions, deriv(), integ(), lp() passe-bas, avg() moyenne glissante.
+    Aide integree dans l'editeur.
 
 Fichiers ecrits par XPlotter
   Output/preferences/XPlotter.prf   reglages et liste des canaux
