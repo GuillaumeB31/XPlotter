@@ -15,6 +15,9 @@
     <ClInclude Include="src\Recorder.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
+    <ClInclude Include="src\Formula.h">
+      <Filter>XPlotter</Filter>
+    </ClInclude>
     <ClInclude Include="src\DatarefCatalog.h">
       <Filter>XPlotter</Filter>
     </ClInclude>
@@ -45,6 +48,9 @@
       <Filter>XPlotter</Filter>
     </ClCompile>
     <ClCompile Include="src\Recorder.cpp">
+      <Filter>XPlotter</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Formula.cpp">
       <Filter>XPlotter</Filter>
     </ClCompile>
     <ClCompile Include="src\DatarefCatalog.cpp">

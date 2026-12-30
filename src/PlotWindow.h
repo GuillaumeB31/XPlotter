@@ -37,6 +37,8 @@ private:
 	void drawChannelPanel();
 	void drawListTools();
 	void drawCatalog();
+	void drawFormulaEditor();
+	void insertInFormula(const std::string& text);
 	void drawPlots();
 	void drawHoverTooltip();
 	void drawTrendSettings();
@@ -58,6 +60,12 @@ private:
 	float mWindowSec = 60.0f;
 	bool  mExcelFr = false;
 	bool  mShowCatalog = false;
+	// Editeur de canal calcule
+	bool  mShowFormula = false;
+	char  mFormulaName[64] = { 0 };
+	char  mFormulaExpr[1024] = { 0 };
+	int   mFormulaEdit = -1;      // canal en cours de modification (-1 : nouveau)
+	bool  mFormulaHelp = false;
 	int   mArrayIndex = 0;
 	int   mRangeFrom = 0;    // plage d'indices (menu contextuel des tableaux)
 	int   mRangeTo = 0;

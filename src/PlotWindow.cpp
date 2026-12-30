@@ -25,12 +25,6 @@ const ImVec4 kColErr(1.00f, 0.40f, 0.40f, 1.0f);
 const ImVec4 kColOk (1.00f, 0.75f, 0.20f, 1.0f);
 constexpr float kLogicStep = 1.5f;   // ecart vertical entre deux pistes logiques
 
-std::string shortName(const std::string& spec)
-{
-	const size_t p = spec.rfind('/');
-	return p == std::string::npos ? spec : spec.substr(p + 1);
-}
-
 // Pente (unite/s) par moindres carres sur les echantillons de ]t(kEnd)-win, t(kEnd)].
 // sigma : ecart-type de la pente estimee (bruit autour de la droite), pour
 // distinguer une vraie tendance du bruit.
@@ -389,6 +383,21 @@ void PlotWindow::drawChannelPanel()
 	if (ImGui::Button(mShowCatalog ? tr("Close dataref list###cat", "Fermer la liste des datarefs###cat")
 	                                : tr("Browse datarefs...###cat", "Parcourir les datarefs...###cat")))
 		mShowCatalog = !mShowCatalog;
+	ImGui::SameLine();
+	if (ImGui::Button(mShowFormula ? tr("Close formula###fx", "Fermer la formule###fx")
+	                               : tr("Computed channel...###fx", "Canal calcule...###fx"))) {
+		mShowFormula = !mShowFormula;
+		if (mShowFormula) {
+			mFormulaEdit = -1;
+			mFormulaName[0] = 0;
+			mFormulaExpr[0] = 0;
+		}
+	}
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", tr("Channel computed from datarefs: operators, functions, derivative, filters...",
+		                           "Canal calcule a partir de datarefs : operateurs, fonctions, derivee, filtres..."));
+	if (mShowFormula)
+		drawFormulaEditor();
 
 	// Canaux
 	ImGui::SeparatorText(tr("Channels", "Canaux"));
@@ -398,6 +407,7 @@ void PlotWindow::drawChannelPanel()
 		                             "Aucun canal.\nSaisissez un dataref, parcourez la liste ou chargez une liste."));
 
 	int removeIdx = -1;
+	int editFormula = -1;
 	std::string removeArray;
 	const float tableH = mShowCatalog ? ImGui::GetContentRegionAvail().y * 0.45f : 0.0f;
 	if (mRec.channelCount() > 0 &&
@@ -423,19 +433,27 @@ void PlotWindow::drawChannelPanel()
 			if (ImGui::Checkbox("##vis", &c.visible))
 				savePrefs();
 			ImGui::SameLine();
-			const std::string sn = shortName(c.spec);
-			if (!c.ref)
+			const std::string sn = c.displayName();
+			if (!c.found())
 				ImGui::TextColored(kColErr, "%s", sn.c_str());
 			else
 				ImGui::TextUnformatted(sn.c_str());
 			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s\n%s%s", c.spec.c_str(), DatarefCatalog::typeLabel(c.types),
-				                  c.ref ? "" : tr("\nnot found (retry every 2 s)", "\nintrouvable (re-essai toutes les 2 s)"));
+			{
+				if (c.formula)
+					ImGui::SetTooltip("%s\n%s%s", c.spec.c_str(), tr("computed channel", "canal calcule"),
+					                  c.found() ? "" : tr("\ndataref(s) not found (retry every 2 s)", "\ndataref(s) introuvable(s) (re-essai toutes les 2 s)"));
+				else
+					ImGui::SetTooltip("%s\n%s%s", c.spec.c_str(), DatarefCatalog::typeLabel(c.types),
+					                  c.ref ? "" : tr("\nnot found (retry every 2 s)", "\nintrouvable (re-essai toutes les 2 s)"));
+			}
 			if (ImGui::BeginPopupContextItem("##ctx")) {
 				if (ImGui::MenuItem(tr("Remove", "Supprimer")))
 					removeIdx = i;
 				if (c.index >= 0 && ImGui::MenuItem(tr("Remove all elements of this array", "Supprimer tous les elements de ce tableau")))
 					removeArray = c.name;
+				if (c.formula && ImGui::MenuItem(tr("Edit formula...", "Modifier la formule...")))
+					editFormula = i;
 				if (ImGui::MenuItem(tr("Copy name", "Copier le nom")))
 					ImGui::SetClipboardText(c.spec.c_str());
 				ImGui::EndPopup();
@@ -487,6 +505,12 @@ void PlotWindow::drawChannelPanel()
 	if (removeIdx >= 0) {
 		mRec.removeChannel(removeIdx);
 		savePrefs();
+	} else if (editFormula >= 0) {
+		const Channel& c = mRec.channel(editFormula);
+		std::snprintf(mFormulaName, sizeof(mFormulaName), "%s", c.label.c_str());
+		std::snprintf(mFormulaExpr, sizeof(mFormulaExpr), "%s", c.name.c_str());
+		mFormulaEdit = editFormula;
+		mShowFormula = true;
 	} else if (!removeArray.empty()) {
 		const int n = mRec.removeArrayChannels(removeArray);
 		setStatus(std::string(tr("Removed: ", "Supprime : ")) + std::to_string(n) + " x " + removeArray + "[]");
@@ -495,6 +519,148 @@ void PlotWindow::drawChannelPanel()
 
 	if (mShowCatalog)
 		drawCatalog();
+}
+
+void PlotWindow::insertInFormula(const std::string& text)
+{
+	std::string e = mFormulaExpr;
+	if (!e.empty() && e.back() != ' ' && e.back() != '(')
+		e += ' ';
+	e += text;
+	std::snprintf(mFormulaExpr, sizeof(mFormulaExpr), "%s", e.c_str());
+}
+
+void PlotWindow::drawFormulaEditor()
+{
+	if (mFormulaEdit >= mRec.channelCount())
+		mFormulaEdit = -1;
+	ImGui::SeparatorText(mFormulaEdit >= 0 ? tr("Edit computed channel", "Modifier le canal calcule")
+	                                       : tr("New computed channel", "Nouveau canal calcule"));
+	ImGui::SetNextItemWidth(-1.0f);
+	ImGui::InputTextWithHint("##fxname", tr("name (optional), e.g. IAS km/h", "nom (facultatif), ex. IAS km/h"),
+	                         mFormulaName, sizeof(mFormulaName));
+	ImGui::InputTextMultiline("##fxexpr", mFormulaExpr, sizeof(mFormulaExpr),
+	                          ImVec2(-1.0f, ImGui::GetTextLineHeight() * 3.6f));
+	if (mFormulaExpr[0] == 0 && !ImGui::IsItemActive()) {
+		const ImVec2 p = ImGui::GetItemRectMin();
+		const ImGuiStyle& st = ImGui::GetStyle();
+		ImGui::GetWindowDrawList()->AddText(ImVec2(p.x + st.FramePadding.x, p.y + st.FramePadding.y),
+		                                    ImGui::GetColorU32(ImGuiCol_TextDisabled),
+		                                    tr("e.g. sim/flightmodel/position/indicated_airspeed * 1.852",
+		                                       "ex. sim/flightmodel/position/indicated_airspeed * 1.852"));
+	}
+
+	// Insertion d'un canal deja trace
+	ImGui::SetNextItemWidth(150.0f);
+	if (ImGui::BeginCombo("##fxins", tr("Insert channel", "Inserer un canal"), ImGuiComboFlags_HeightLarge)) {
+		for (int i = 0; i < mRec.channelCount(); ++i) {
+			const Channel& c = mRec.channel(i);
+			if (c.formula)
+				continue;
+			ImGui::PushID(i);
+			if (ImGui::Selectable(c.spec.c_str()))
+				insertInFormula(c.spec);
+			ImGui::PopID();
+		}
+		ImGui::EndCombo();
+	}
+	ImGui::SameLine();
+	if (ImGui::SmallButton(mFormulaHelp ? tr("Hide help###fxh", "Masquer l'aide###fxh") : tr("Help###fxh", "Aide###fxh")))
+		mFormulaHelp = !mFormulaHelp;
+
+	// Verification en direct
+	std::string expr = mFormulaExpr;
+	for (char& ch : expr)
+		if (ch == '\n' || ch == '\r' || ch == '\t')
+			ch = ' ';
+	std::string err;
+	int errPos = 0;
+	std::shared_ptr<Formula> f;
+	bool ok = false;
+	if (expr.find_first_not_of(' ') != std::string::npos) {
+		f = Formula::parse(expr, &err, &errPos);
+		ok = f != nullptr;
+		if (!ok) {
+			ImGui::TextColored(kColErr, tr("Error (char. %d): %s", "Erreur (car. %d) : %s"), errPos + 1, err.c_str());
+		} else {
+			for (const auto& d : f->datarefs())
+				ImGui::TextColored(d.second ? kColDim : kColErr, "%s %s", d.second ? "ok " : "?? ", d.first.c_str());
+			if (f->datarefs().empty())
+				ImGui::TextColored(kColDim, "%s", tr("(no dataref: constant)", "(aucun dataref : constante)"));
+		}
+	}
+	std::string name = mFormulaName;
+	name.erase(std::remove(name.begin(), name.end(), ':'), name.end());
+	const std::string spec = "=" + (name.find_first_not_of(' ') != std::string::npos ? name + ": " : std::string()) + expr;
+
+	ImGui::BeginDisabled(!ok);
+	if (mFormulaEdit >= 0) {
+		if (ImGui::Button(tr("Apply###fxok", "Appliquer###fxok"))) {
+			std::string e;
+			if (mRec.replaceFormula(mFormulaEdit, spec, &e)) {
+				setStatus(std::string(tr("Formula updated: ", "Formule modifiee : ")) + mRec.channel(mFormulaEdit).displayName());
+				savePrefs();
+				mShowFormula = false;
+			} else {
+				setStatus(e, true);
+			}
+		}
+	} else if (ImGui::Button(tr("Add###fxok", "Ajouter###fxok"))) {
+		addChannel(spec);
+		mFormulaName[0] = 0;
+		mFormulaExpr[0] = 0;
+	}
+	ImGui::EndDisabled();
+	if (mFormulaEdit >= 0) {
+		ImGui::SameLine();
+		if (ImGui::Button(tr("Cancel###fxno", "Annuler###fxno")))
+			mShowFormula = false;
+	}
+
+	if (mFormulaHelp) {
+		ImGui::PushFont(monoFont());
+		ImGui::TextColored(kColDim, "%s", tr(
+			"Operands: dataref, dataref[i], {any/name}, 1.5, pi\n"
+			"Operators: + - * / % ^   < <= > >= == !=   && || !\n"
+			"  Division: spaces around / (a / b), since\n"
+			"  dataref names contain '/'.\n"
+			"Functions: abs sqrt exp log log10 sign\n"
+			"  floor ceil round  min(a,b,..) max(a,b,..)\n"
+			"  clamp(x,lo,hi)  if(cond,a,b)\n"
+			"  sin cos tan asin acos atan atan2(y,x) (deg)\n"
+			"Time (sim time, frozen when paused):\n"
+			"  deriv(x)   derivative, unit/s\n"
+			"  integ(x)   integral, unit.s\n"
+			"  lp(x,tau)  low-pass, time constant tau (s)\n"
+			"  avg(x,T)   moving average over T s\n"
+			"Examples:\n"
+			"  sim/.../indicated_airspeed * 1.852\n"
+			"  deriv(sim/flightmodel/position/elevation) * 196.85\n"
+			"  sim/.../N1_percent[0] - sim/.../N1_percent[1]\n"
+			"  abs(x) > 5   (0/1, logic panel)",
+			"Operandes : dataref, dataref[i], {nom/quelconque}, 1.5, pi\n"
+			"Operateurs : + - * / % ^   < <= > >= == !=   && || !\n"
+			"  Division : espaces autour de / (a / b), car\n"
+			"  les noms de datarefs contiennent des '/'.\n"
+			"Fonctions : abs sqrt exp log log10 sign\n"
+			"  floor ceil round  min(a,b,..) max(a,b,..)\n"
+			"  clamp(x,min,max)  if(cond,a,b)\n"
+			"  sin cos tan asin acos atan atan2(y,x) (degres)\n"
+			"Temps (temps simu, fige en pause) :\n"
+			"  deriv(x)   derivee, unite/s\n"
+			"  integ(x)   integrale, unite.s\n"
+			"  lp(x,tau)  passe-bas, constante de temps tau (s)\n"
+			"  avg(x,T)   moyenne glissante sur T s\n"
+			"Exemples :\n"
+			"  sim/.../indicated_airspeed * 1.852\n"
+			"  deriv(sim/flightmodel/position/elevation) * 196.85\n"
+			"  sim/.../N1_percent[0] - sim/.../N1_percent[1]\n"
+			"  abs(x) > 5   (0/1, panneau logique)"));
+		ImGui::PopFont();
+	}
+	if (!mShowCatalog)
+		ImGui::TextColored(kColDim, "%s", tr("Tip: open the dataref list, double-click inserts.",
+		                                     "Astuce : ouvrez la liste des datarefs, le double-clic insere."));
 }
 
 void PlotWindow::drawCatalog()
@@ -519,9 +685,14 @@ void PlotWindow::drawCatalog()
 			continue;
 		rows.push_back(i);
 	}
-	ImGui::TextColored(kColDim, tr("%d / %d (double-click to plot, right-click an array for more)",
-	                               "%d / %d (double-clic pour tracer, clic droit sur un tableau pour plus)"),
-	                   (int)rows.size(), (int)entries.size());
+	if (mShowFormula)
+		ImGui::TextColored(kColOk, tr("%d / %d (double-click: insert into the formula)",
+		                              "%d / %d (double-clic : inserer dans la formule)"),
+		                   (int)rows.size(), (int)entries.size());
+	else
+		ImGui::TextColored(kColDim, tr("%d / %d (double-click to plot, right-click an array for more)",
+		                               "%d / %d (double-clic pour tracer, clic droit sur un tableau pour plus)"),
+		                   (int)rows.size(), (int)entries.size());
 
 	if (ImGui::BeginTable("##catalog", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
 	                      ImGuiTableFlags_SizingFixedFit)) {
@@ -538,8 +709,13 @@ void PlotWindow::drawCatalog()
 				ImGui::Selectable(e.name.c_str(), false,
 				                  ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
 				const bool isArray = Recorder::isArrayType(e.type);
-				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-					addChannel(isArray ? e.name + "[" + std::to_string(mArrayIndex) + "]" : e.name);
+				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+					const std::string s = isArray ? e.name + "[" + std::to_string(mArrayIndex) + "]" : e.name;
+					if (mShowFormula)
+						insertInFormula(s);   // editeur ouvert : on compose la formule
+					else
+						addChannel(s);
+				}
 				const int n = isArray ? Recorder::arraySize(e.ref, e.type) : 0;
 				if (isArray && ImGui::BeginPopupContextItem("##arr")) {
 					if (ImGui::IsWindowAppearing()) {
@@ -662,7 +838,7 @@ void PlotWindow::drawPlots()
 			std::vector<const char*> labels(n);
 			for (int k = 0; k < n; ++k) {
 				pos[k] = (n - 1 - k) * kLogicStep + 0.5;
-				names[k] = shortName(mRec.channel(digital[k]).spec);
+				names[k] = mRec.channel(digital[k]).displayName();
 				labels[k] = names[k].c_str();
 			}
 			ImPlot::SetupAxisTicks(ImAxis_Y1, pos.data(), n, labels.data());
@@ -698,7 +874,7 @@ void PlotWindow::drawPlots()
 				if (!c.visible || c.digital || c.panel != panels[row])
 					continue;
 				buildSeries(mRec, c, k0, k1, maxPts, 1.0f, 0.0f, mXs, mYs);
-				const std::string label = shortName(c.spec) + "##" + c.spec;
+				const std::string label = c.displayName() + "##" + c.spec;
 				ImPlot::SetNextLineStyle(ImVec4(c.color[0], c.color[1], c.color[2], 1.0f), 1.5f);
 				ImPlot::PlotLine(label.c_str(), mXs.data(), mYs.data(), (int)mXs.size());
 				trendIdx.push_back(i);
@@ -872,7 +1048,7 @@ void PlotWindow::drawHoverTooltip()
 		if (!c.digital && !std::isnan(v) && regressionSlope(mRec, c, k, mTrendWinSec, s))
 			std::snprintf(slope, sizeof(slope), "%+.3g/s", (double)s);
 		ImGui::TextColored(ImVec4(c.color[0], c.color[1], c.color[2], 1.0f), "%-24s %-12s %s",
-		                   shortName(c.spec).c_str(), val, slope);
+		                   c.displayName().c_str(), val, slope);
 	}
 	ImGui::PopFont();
 	ImGui::EndTooltip();

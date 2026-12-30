@@ -1,5 +1,6 @@
 #include "Recorder.h"
 #include "Lang.h"
+#include "Formula.h"
 
 #include <algorithm>
 #include <cmath>
@@ -55,6 +56,8 @@ std::string trim(const std::string& s)
 
 bool Channel::resolve()
 {
+	if (formula)
+		return formula->resolve();
 	if (ref)
 		return true;
 	ref = XPLMFindDataRef(name.c_str());
@@ -66,39 +69,15 @@ bool Channel::resolve()
 
 float Channel::read() const
 {
-	if (!ref)
-		return kNaN;
-	if (index >= 0) {
-		if (types & xplmType_FloatArray) {
-			float v = kNaN;
-			return XPLMGetDatavf(ref, &v, index, 1) == 1 ? v : kNaN;
-		}
-		if (types & xplmType_IntArray) {
-			int v = 0;
-			return XPLMGetDatavi(ref, &v, index, 1) == 1 ? (float)v : kNaN;
-		}
-		if (types & xplmType_Data) {
-			unsigned char b = 0;
-			return XPLMGetDatab(ref, &b, index, 1) == 1 ? (float)b : kNaN;
-		}
-		return kNaN;
-	}
-	if (types & xplmType_Float)
-		return XPLMGetDataf(ref);
-	if (types & xplmType_Double)
-		return (float)XPLMGetDatad(ref);
-	if (types & xplmType_Int)
-		return (float)XPLMGetDatai(ref);
-	// tableau sans indice : premier element
-	if (types & xplmType_FloatArray) {
-		float v = kNaN;
-		return XPLMGetDatavf(ref, &v, 0, 1) == 1 ? v : kNaN;
-	}
-	if (types & xplmType_IntArray) {
-		int v = 0;
-		return XPLMGetDatavi(ref, &v, 0, 1) == 1 ? (float)v : kNaN;
-	}
-	return kNaN;
+	return readDataref(ref, types, index);
+}
+
+std::string Channel::displayName() const
+{
+	if (formula)
+		return label.empty() ? "= " + name : label;
+	const size_t p = spec.rfind('/');
+	return p == std::string::npos ? spec : spec.substr(p + 1);
 }
 
 // ----------------------------------------------------------------------------
@@ -123,6 +102,29 @@ int Recorder::addChannel(const std::string& rawSpec, std::string* error)
 
 	Channel c;
 	c.spec = spec;
+	if (Formula::isFormulaSpec(spec)) {
+		std::string expr;
+		Formula::splitSpec(spec, c.label, expr);
+		std::string perr;
+		c.formula = Formula::parse(expr, &perr);
+		if (!c.formula) {
+			if (error)
+				*error = std::string(tr("Formula error: ", "Erreur de formule : ")) + perr;
+			return -1;
+		}
+		c.name = expr;
+		c.types = xplmType_Double;
+		c.digital = c.formula->isBoolean();
+		const float* col = kPalette[mColorIndex++ % kPaletteSize];
+		std::copy(col, col + 3, c.color);
+		c.values.assign(kCapacity, kNaN);
+		const bool ok = c.formula->resolved();
+		mChannels.push_back(std::move(c));
+		if (!ok && error)
+			*error = std::string(tr("Some datarefs not found yet (will retry automatically): ",
+			                        "Datarefs introuvables pour l'instant (re-essai automatique) : ")) + spec;
+		return (int)mChannels.size() - 1;
+	}
 	parseSpec(spec, c.name, c.index);
 	const bool found = c.resolve();
 	// Entier => trace logique par defaut (booleens publies en int).
@@ -138,6 +140,45 @@ int Recorder::addChannel(const std::string& rawSpec, std::string* error)
 		*error = std::string(tr("Dataref not found yet (will retry automatically): ",
 		                        "Dataref introuvable pour l'instant (re-essai automatique) : ")) + spec;
 	return (int)mChannels.size() - 1;
+}
+
+bool Recorder::replaceFormula(int i, const std::string& rawSpec, std::string* error)
+{
+	if (i < 0 || i >= (int)mChannels.size())
+		return false;
+	const std::string spec = trim(rawSpec);
+	std::string label, expr, perr;
+	if (!Formula::splitSpec(spec, label, expr)) {
+		if (error)
+			*error = tr("Not a formula", "Pas une formule");
+		return false;
+	}
+	auto f = Formula::parse(expr, &perr);
+	if (!f) {
+		if (error)
+			*error = std::string(tr("Formula error: ", "Erreur de formule : ")) + perr;
+		return false;
+	}
+	for (int k = 0; k < (int)mChannels.size(); ++k)
+		if (k != i && mChannels[k].spec == spec) {
+			if (error)
+				*error = std::string(tr("Already plotted: ", "Deja trace : ")) + spec;
+			return false;
+		}
+	Channel& c = mChannels[i];
+	const bool wasFormula = c.formula != nullptr;
+	c.spec = spec;
+	c.label = label;
+	c.name = expr;
+	c.index = -1;
+	c.ref = nullptr;
+	c.types = xplmType_Double;
+	c.formula = f;
+	if (!wasFormula || f->isBoolean())
+		c.digital = f->isBoolean();
+	c.last = kNaN;
+	std::fill(c.values.begin(), c.values.end(), kNaN);
+	return true;
 }
 
 void Recorder::removeChannel(int i)
@@ -179,7 +220,7 @@ bool Recorder::expandSpec(const std::string& rawSpec, std::vector<std::string>& 
 	out.clear();
 	const std::string spec = trim(rawSpec);
 	const size_t open = spec.rfind('[');
-	if (open == std::string::npos || open == 0 || spec.back() != ']') {
+	if (Formula::isFormulaSpec(spec) || open == std::string::npos || open == 0 || spec.back() != ']') {
 		out.push_back(spec);
 		return true;
 	}
@@ -271,24 +312,32 @@ void Recorder::clearData()
 bool Recorder::hasUnresolved() const
 {
 	for (const Channel& c : mChannels)
-		if (!c.ref)
+		if (!c.found())
 			return true;
 	return false;
 }
 
 void Recorder::retryResolve()
 {
-	for (Channel& c : mChannels)
+	for (Channel& c : mChannels) {
+		if (c.formula) {
+			if (!c.formula->resolved())
+				c.formula->resolve();
+			continue;
+		}
 		if (!c.ref && c.resolve() && (c.types & (xplmType_Int | xplmType_IntArray)) &&
 		    !(c.types & (xplmType_Float | xplmType_Double)))
 			c.digital = true;
+	}
 }
 
 void Recorder::tick()
 {
-	// Valeur courante toujours a jour (affichage), meme sans enregistrement
+	// Valeur courante toujours a jour (affichage), meme sans enregistrement.
+	// Les formules suivent le temps simulateur (derivees, filtres...).
+	const double now = mSimTime ? (double)XPLMGetDataf(mSimTime) : 0.0;
 	for (Channel& c : mChannels)
-		c.last = c.read();
+		c.last = c.formula ? c.formula->eval(now) : c.read();
 
 	if (!recording || mChannels.empty() || !mSimTime)
 		return;
@@ -348,8 +397,17 @@ bool Recorder::exportCsv(const std::string& path, bool excelFr, std::string* err
 	};
 
 	f << "time_s";
-	for (const Channel& c : mChannels)
-		f << sep << c.spec;
+	for (const Channel& c : mChannels) {
+		// Formules : peuvent contenir le separateur -> entre guillemets (RFC 4180)
+		if (c.spec.find_first_of(",;\"") != std::string::npos) {
+			std::string q;
+			for (char ch : c.spec)
+				q += ch == '"' ? std::string("\"\"") : std::string(1, ch);
+			f << sep << '"' << q << '"';
+		} else {
+			f << sep << c.spec;
+		}
+	}
 	f << "\r\n";
 
 	char buf[64];

@@ -58,7 +58,7 @@ Onglet **Actions** > **XPlotter** > **Run workflow**. L'artefact `XPlotter_v<ver
 
 | Dossier | Contenu |
 | --- | --- |
-| `src/` | Code du plugin (`main.cpp`, `PlotWindow`, `Recorder`, `DatarefCatalog`, `Lang.h`) |
+| `src/` | Code du plugin (`main.cpp`, `PlotWindow`, `Recorder`, `Formula`, `DatarefCatalog`, `Lang.h`) |
 | `src/ui/` | Fenêtre ImGui dans X-Plane (`ImGuiXPWindow`, rendu OpenGL) |
 | `src/XPlotterAPI.h` | API publique pour les autres plugins |
 | `third_party/` | Dear ImGui 1.91.9, ImPlot 0.16, SDK X-Plane 4.3.0 |
@@ -80,6 +80,9 @@ if (p != XPLM_NO_PLUGIN_ID)
 Pour un tableau : `nom[i]` (un élément), `nom[a-b]` (éléments a à b) ou `nom[*]`
 (tous les éléments, 64 au plus). Les éléments d'une plage sont regroupés dans un
 graphe libre. XPlotter ajoute le(s) canal(aux) et s'affiche.
+
+Un canal calculé s'envoie de la même façon, précédé de `=` (voir la syntaxe dans
+`src/Formula.h`) : `"=IAS km/h: sim/flightmodel/position/indicated_airspeed * 1.852"`.
 
 ---
 

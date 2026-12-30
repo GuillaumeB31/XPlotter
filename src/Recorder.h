@@ -12,6 +12,9 @@
 // ============================================================================
 
 #include "XPLMDataAccess.h"
+#include "Formula.h"
+
+#include <memory>
 
 #include <string>
 #include <vector>
@@ -19,8 +22,8 @@
 namespace xplotter {
 
 struct Channel {
-	std::string   spec;            // tel que saisi : "nom" ou "nom[i]"
-	std::string   name;            // nom du dataref
+	std::string   spec;            // tel que saisi : "nom", "nom[i]" ou "=formule"
+	std::string   name;            // nom du dataref (formule : son nom affiche, sinon l'expression)
 	int           index = -1;      // element de tableau, -1 sinon
 	XPLMDataRef   ref = nullptr;
 	XPLMDataTypeID types = 0;
@@ -30,9 +33,14 @@ struct Channel {
 	float         color[3] = { 1, 1, 1 };
 	float         last = 0.0f;     // derniere valeur lue
 	std::vector<float> values;     // buffer circulaire (NaN = pas de donnee)
+	std::shared_ptr<Formula> formula;   // canal calcule (spec "=...")
+	std::string   label;           // nom donne a un canal calcule ("" sinon)
 
 	float read() const;
 	bool  resolve();               // (re)cherche le dataref ; true si trouve
+	bool  found() const { return formula ? formula->resolved() : ref != nullptr; }
+	// Nom court pour l'affichage
+	std::string displayName() const;
 };
 
 class Recorder {
@@ -44,7 +52,10 @@ public:
 
 	// Ajoute un canal ("sim/.../x" ou "sim/.../tab[3]"). Retourne l'indice,
 	// ou -1 (message dans error). Un canal deja present n'est pas duplique.
+	// Canal calcule : "=expression" ou "=nom: expression" (voir Formula.h).
 	int  addChannel(const std::string& spec, std::string* error = nullptr);
+	// Remplace la formule du canal i (meme couleur, meme graphe, donnees effacees)
+	bool replaceFormula(int i, const std::string& spec, std::string* error = nullptr);
 	void removeChannel(int i);
 	// Supprime tous les elements "name[i]" d'un meme tableau ; retourne le nombre
 	int  removeArrayChannels(const std::string& name);

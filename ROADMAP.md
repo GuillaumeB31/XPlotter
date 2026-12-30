@@ -16,7 +16,7 @@ Pistes :
 - seuil réglable pour considérer une valeur comme « stable » (éviter le scintillement dû au bruit) ;
 - calcul sur une fenêtre glissante (moyenne sur N échantillons ou N secondes).
 
-### 2. Outils de calcul sur les datarefs
+### 2. Outils de calcul sur les datarefs — *fait (prochaine version)*
 
 Créer des canaux « virtuels » calculés à partir d'autres canaux.
 
@@ -46,7 +46,7 @@ Planned improvements for upcoming XPlotter versions. Nothing is set in stone.
 
 1. **Trend indicator on curves** *(done, next release)* — ↑ / ↓ / → arrow next to each channel, slope (units/s)
    in the hover tooltip, adjustable "stable" threshold, computed over a sliding window.
-2. **Calculation tools on datarefs** — virtual channels built from other channels:
+2. **Calculation tools on datarefs** *(done, next release)* — virtual channels built from other channels:
    arithmetic between channels, constants (offset, scale, unit conversion), functions
    (`abs`, `min`, `max`, derivative, integral, moving average / low-pass filter),
    expression input; saved in channel lists and exported to CSV.

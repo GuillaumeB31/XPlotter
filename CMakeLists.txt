@@ -31,6 +31,7 @@ set(SDK  ${ROOT}/third_party/XPSDK)
 add_library(XPlotter MODULE
 	src/main.cpp
 	src/Recorder.cpp
+	src/Formula.cpp
 	src/DatarefCatalog.cpp
 	src/PlotWindow.cpp
 	${ROOT}/src/ui/ImGuiXPWindow.cpp
